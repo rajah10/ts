@@ -1,0 +1,1971 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tap and Speak</title>
+<meta name="description" content="Picture and word cards that read the word aloud when tapped, in the language you choose.">
+<meta name="theme-color" content="#f1f5f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d151b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tap and Speak">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<script>window.__PWA = true;</script>
+<style>
+/* Layout: one centered column. Controls, add-card panel, category chips, then cards grouped by category. */
+:root {
+  --bg: #f1f5f8;
+  --surface: #ffffff;
+  --fg: #13212b;
+  --muted: #56697a;
+  --line: #d3dde5;
+  --accent: #0a6b88;
+  --accent-fg: #ffffff;
+  --hl: #ffcf33;
+  --danger: #b3261e;
+  --c0: #d9372b; --c1: #e07b00; --c2: #a98400; --c3: #2f8f4e;
+  --c4: #0a6b88; --c5: #3b5fd1; --c6: #8a49c9; --c7: #c43c7e;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151b;
+    --surface: #16222b;
+    --fg: #e7f0f5;
+    --muted: #93a7b5;
+    --line: #26353f;
+    --accent: #4cc3e0;
+    --accent-fg: #04212b;
+    --hl: #f2c200;
+    --danger: #ff8a80;
+    --c0: #ff7a6e; --c1: #ffa53d; --c2: #e8c13a; --c3: #5fd08a;
+    --c4: #4cc3e0; --c5: #7d9bff; --c6: #c79bff; --c7: #ff86b8;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151b;
+  --surface: #16222b;
+  --fg: #e7f0f5;
+  --muted: #93a7b5;
+  --line: #26353f;
+  --accent: #4cc3e0;
+  --accent-fg: #04212b;
+  --hl: #f2c200;
+  --danger: #ff8a80;
+  --c0: #ff7a6e; --c1: #ffa53d; --c2: #e8c13a; --c3: #5fd08a;
+  --c4: #4cc3e0; --c5: #7d9bff; --c6: #c79bff; --c7: #ff86b8;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.1; }
+h2 { font-size: 1.2rem; }
+h3 { font-size: 1.05rem; }
+.sub { margin: 6px 0 0; color: var(--muted); max-width: 46ch; }
+
+.top { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: flex-end; justify-content: space-between; }
+.top > div { min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field.grow { flex: 1 1 200px; }
+label { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+output { text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 4px; font-variant-numeric: tabular-nums; }
+
+select, input[type="text"], input[type="file"] {
+  font: inherit;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-height: 44px;
+  max-width: 100%;
+}
+select { min-width: 200px; }
+input[type="range"] { accent-color: var(--accent); min-height: 44px; width: 150px; }
+input[type="file"] { padding: 8px 10px; }
+:is(select, input, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.note { margin: -8px 0 0; font-size: 0.9rem; color: var(--muted); min-height: 1.4em; }
+.note.warn { color: var(--danger); }
+.tab.hasupd::after { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); margin-left: 5px; vertical-align: top; }
+
+.install { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 12px 14px; }
+.install p { margin: 0; flex: 1 1 220px; min-width: 0; }
+
+.add { max-width: 720px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+#addForm { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr); gap: 28px; align-items: start; }
+#panelAdd { max-width: 940px; }
+.formcol { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fg { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-top: 1px solid var(--line); align-items: flex-start; }
+.fg.first { border-top: 0; padding-top: 0; }
+.fg h3 { font-size: 0.95rem; }
+.fg .field { width: 100%; max-width: 460px; }
+.fg .note { margin: 0; }
+.two { display: flex; flex-wrap: wrap; gap: 14px; width: 100%; }
+.two .field { flex: 1 1 200px; }
+.actions-row { padding-top: 16px; border-top: 1px solid var(--line); }
+.livecol { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.livelabel { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.livecard { display: flex; flex-direction: column; gap: 10px; text-align: center; background: var(--surface); border: 2px solid var(--line); border-radius: 14px; padding: 8px 8px 12px; }
+.livecard .word.ph { color: var(--muted); font-weight: 500; }
+.livemeta { font-size: 0.78rem; color: var(--muted); padding: 0 4px; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  #addForm { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .livecol { position: static; max-width: 190px; }
+}
+.top { align-items: center; }
+.top h1 { font-size: clamp(1.5rem, 4.5vw, 2.1rem); }
+.brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+.hchip { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); font-size: 0.85rem; font-weight: 500; max-width: 100%; text-align: left; }
+.hchip:hover { border-color: var(--accent); }
+#panelSettings { max-width: 720px; }
+.fg input[type="range"] { width: 100%; max-width: 360px; }
+.preview { display: flex; align-items: center; gap: 10px; }
+.preview img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
+button { font: inherit; cursor: pointer; }
+.primary {
+  background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 8px;
+  padding: 10px 20px; min-height: 44px; font-weight: 600;
+}
+.primary:hover { filter: brightness(1.08); }
+.quiet { background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; padding: 8px 12px; min-height: 40px; }
+.quiet:hover { border-color: var(--accent); }
+.quiet.danger { color: var(--danger); }
+.quiet.danger:hover { border-color: var(--danger); }
+.msg { margin: 0; min-height: 1.4em; font-size: 0.9rem; color: var(--danger); }
+.ok { margin: 0; color: var(--accent); font-weight: 500; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.ok[hidden] { display: none; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tab {
+  background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px;
+  color: var(--muted); font-family: var(--font-display); font-weight: 700; font-size: 1.05rem;
+  padding: 10px 20px; min-height: 48px;
+}
+.tab:hover { color: var(--fg); }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+@media (max-width: 480px) { .tab { flex: 1; padding-inline: 8px; } }
+
+.zoom { position: fixed; inset: 0; z-index: 25; background: var(--bg); }
+.zoom[hidden] { display: none; }
+.zpanel {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  transform-origin: center;
+}
+.zhead { width: min(100%, calc((100vh - 150px) * 16 / 9)); display: flex; align-items: center; gap: 14px; flex: none; }
+.ring { position: relative; width: 76px; height: 76px; flex: none; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
+.ring .track { fill: none; stroke: var(--line); stroke-width: 7; }
+.ring .prog { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 226.2; stroke-dashoffset: 0; }
+.ring.final .prog { stroke: var(--muted); }
+.ring .secs { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.zinfo { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.zstatus { font-weight: 600; }
+.pips { display: flex; gap: 6px; }
+.pip { width: 22px; height: 8px; border-radius: 4px; background: var(--line); }
+.pip.done { background: var(--accent); }
+.pip.now { background: var(--hl); }
+.zstage {
+  width: min(100%, calc((100vh - 150px) * 16 / 9)); aspect-ratio: 16 / 9; max-height: calc(100vh - 150px);
+  container-type: size; flex: none;
+  background: var(--surface); border: 2px solid var(--line); border-radius: 18px; overflow: hidden;
+  display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 4cqw; padding: 4cqh 4cqw;
+  color: var(--fg); text-align: center; cursor: pointer;
+}
+.zstage.speaking { border-color: var(--hl); box-shadow: 0 0 0 5px color-mix(in srgb, var(--hl) 40%, transparent); }
+.zpic { height: 100%; min-width: 0; min-height: 0; position: relative; }
+.zpic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 12px; }
+.zword { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.6rem, 15cqh, 8rem); line-height: 1.12; overflow-wrap: anywhere; min-width: 0; }
+.zstage.noimg { grid-template-columns: 1fr; }
+.zstage.noimg .zpic { display: none; }
+.zstage.noimg .zword { font-size: clamp(2.4rem, 26cqh, 12rem); }
+.zfoot { width: min(100%, calc((100vh - 150px) * 16 / 9)); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
+.zhint { color: var(--muted); font-size: 0.9rem; }
+@media (max-aspect-ratio: 1/1) {
+  .zhead, .zstage, .zfoot { width: 100%; }
+  .zstage { max-height: none; }
+}
+
+.cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px;
+  background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 999px; font-weight: 500;
+}
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.chip .cnt { font-size: 0.8rem; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.chip-add { border-style: dashed; color: var(--muted); }
+.dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); flex: none; }
+.catform { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+.catform[hidden] { display: none; }
+
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 18px 0 12px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.group + .group { margin-top: 26px; }
+.gh { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.gh .cnt { color: var(--muted); font-weight: 500; font-size: 0.85rem; font-family: var(--font-body); }
+.hint { margin: 0; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; padding: 14px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+@media (min-width: 900px) { .grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
+.cardwrap { position: relative; min-width: 0; }
+.card {
+  width: 100%; display: flex; flex-direction: column; text-align: center;
+  background: var(--surface); color: var(--fg);
+  border: 2px solid var(--line); border-radius: 14px; padding: 8px 8px 12px; gap: 10px;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.card:hover { border-color: var(--accent); }
+.card:active { transform: scale(0.97); }
+.card:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.card.speaking { border-color: var(--hl); box-shadow: 0 0 0 4px color-mix(in srgb, var(--hl) 35%, transparent); }
+.pic { width: 100%; aspect-ratio: 1; border-radius: 9px; overflow: hidden; background: var(--bg); display: grid; place-items: center; }
+.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pic svg { width: 44%; height: 44%; color: var(--accent); }
+.word { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; line-height: 1.15; overflow-wrap: anywhere; padding: 0 4px; }
+.ex { font-size: 0.72rem; color: var(--muted); margin-top: -6px; }
+.edit {
+  position: absolute; right: 12px; top: 12px; width: 38px; height: 38px; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  display: grid; place-items: center; padding: 0;
+}
+.edit svg { width: 18px; height: 18px; }
+.edit:hover { color: var(--accent); border-color: var(--accent); }
+.mgrp { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.mhead { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; justify-content: space-between; }
+.mhead h3 { margin: 0; }
+.mfilter { min-width: 160px; }
+.mlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mrow { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--bg); }
+.mrow .mthumb { width: 48px; height: 48px; border-radius: 8px; overflow: hidden; background: var(--surface); display: grid; place-items: center; flex: none; }
+.mrow .mthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mrow .mthumb svg { width: 55%; height: 55%; color: var(--accent); }
+.mrow .mtext { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mrow .mname { font-weight: 600; overflow-wrap: anywhere; display: flex; align-items: center; gap: 8px; }
+.mrow .mmeta { font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
+.mrow .macts { display: flex; gap: 6px; flex: none; }
+.mrow .macts .quiet { padding: 6px 10px; min-height: 40px; }
+@media (max-width: 480px) { .mrow { flex-wrap: wrap; } .mrow .macts { width: 100%; } .mrow .macts .quiet { flex: 1; } }
+.mempty { color: var(--muted); margin: 0; }
+.mgh { display: flex; align-items: center; gap: 8px; font-weight: 700; font-family: var(--font-display); margin-top: 8px; }
+.mgh:first-child { margin-top: 0; }
+.mmove { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.mmove .mbtn { padding: 0; width: 44px; min-height: 22px; height: 22px; font-size: 0.7rem; line-height: 1; }
+.mmove .mbtn:disabled { opacity: 0.35; }
+.mrow .macts { flex-wrap: nowrap; }
+.empty { color: var(--muted); border: 2px dashed var(--line); border-radius: 14px; padding: 28px 16px; text-align: center; margin: 0; }
+
+.sheet {
+  position: fixed; inset: 0; z-index: 20; background: rgba(8, 16, 22, 0.55);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.sheet[hidden] { display: none; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions .spacer { flex: 1; }
+@media (min-width: 600px) { .sheet { align-items: center; } }
+
+.toast { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; padding: 12px max(16px, env(safe-area-inset-left, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-right, 0px)); pointer-events: none; }
+.toast[hidden] { display: none; }
+.toast div { pointer-events: auto; display: flex; align-items: center; gap: 14px; background: var(--fg); color: var(--bg); border-radius: 10px; padding: 10px 14px; max-width: 100%; }
+.toast button { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; padding: 4px; min-height: 32px; }
+
+.ied { z-index: 28; }
+.iedbox { display: flex; justify-content: center; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px; flex: none; }
+.iedbox canvas { display: block; max-width: 100%; max-height: 38vh; cursor: grab; touch-action: none; }
+.ied input[type="range"] { width: 100%; }
+
+.bk { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); align-items: flex-start; }
+.bk p { margin: 0; color: var(--muted); max-width: 60ch; }
+.bk .field { width: 100%; max-width: 420px; }
+.radios { display: flex; flex-wrap: wrap; gap: 4px 18px; border: 0; padding: 0; margin: 0; }
+.radios label { text-transform: none; letter-spacing: 0; font-size: 1rem; color: var(--fg); font-weight: 500; display: flex; gap: 8px; align-items: center; min-height: 40px; }
+.radios input { accent-color: var(--accent); width: 18px; height: 18px; }
+#bkMsg { margin: 0; }
+#bkMsg:empty { display: none; }
+#bkMsg.good { color: var(--accent); font-weight: 500; }
+
+.recrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.recfield { min-width: 220px; }
+.quiet.live { border-color: var(--danger); color: var(--danger); font-weight: 600; }
+.recbadge { position: absolute; left: 12px; top: 12px; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; color: var(--accent); pointer-events: none; }
+.recbadge svg { width: 16px; height: 16px; }
+.chk { display: flex; gap: 8px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 0.95rem; color: var(--fg); font-weight: 500; min-height: 32px; }
+.chk input { accent-color: var(--accent); width: 18px; height: 18px; }
+input[type="range"]:disabled { opacity: 0.45; }
+.fhint { font-size: 0.8rem; color: var(--muted); max-width: 40ch; }
+.fhint:empty { display: none; }
+
+.top { flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
+.brand { flex: 1 1 0; }
+.tab { white-space: nowrap; }
+@media (max-width: 400px) { .tab { font-size: 0.86rem; padding-inline: 2px; } .tabs { gap: 0; } }
+@media (max-width: 480px) {
+  .tab { font-size: 0.95rem; padding-inline: 4px; }
+  .livecol { max-width: 150px; }
+}
+input[type="file"]::file-selector-button { font: inherit; font-weight: 500; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin-right: 10px; cursor: pointer; }
+input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:active { transform: none; } }
+@media (max-width: 480px) { select { min-width: 0; width: 100%; } .controls, .controls .field { width: 100%; } input[type="range"] { width: 100%; } }
+</style>
+
+<main class="wrap" id="app">
+  <header class="top">
+    <div class="brand">
+      <h1>Tap and Speak</h1>
+      <button type="button" class="hchip" id="langChip" title="Open settings"></button>
+    </div>
+  </header>
+
+  <div id="install" class="install" hidden>
+    <p id="installMsg"></p>
+    <button type="button" class="primary" id="installBtn" hidden>Install app</button>
+    <button type="button" class="quiet" id="installClose">Dismiss</button>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button type="button" class="tab" role="tab" id="tabCards" aria-selected="true" aria-controls="panelCards">Cards</button>
+    <button type="button" class="tab" role="tab" id="tabAdd" aria-selected="false" aria-controls="panelAdd" tabindex="-1">Add card</button>
+    <button type="button" class="tab" role="tab" id="tabManage" aria-selected="false" aria-controls="panelManage" tabindex="-1">Manage</button>
+    <button type="button" class="tab" role="tab" id="tabSettings" aria-selected="false" aria-controls="panelSettings" tabindex="-1">Settings</button>
+    <button type="button" class="tab" role="tab" id="tabBackup" aria-selected="false" aria-controls="panelBackup" tabindex="-1">Backup</button>
+  </div>
+
+  <section class="add" id="panelAdd" role="tabpanel" aria-labelledby="tabAdd" hidden>
+    <h2 id="addH">Add a card</h2>
+    <form id="addForm" novalidate>
+      <div class="livecol">
+        <p class="livelabel">Preview</p>
+        <div class="livecard" aria-hidden="true">
+          <span class="pic" id="livePic"></span>
+          <span class="word ph" id="liveWord">Your word</span>
+          <span class="livemeta" id="liveMeta"></span>
+        </div>
+      </div>
+      <div class="formcol">
+        <div class="fg first">
+          <h3>Word</h3>
+          <div class="field">
+            <label for="word">Word or phrase</label>
+            <input id="word" type="text" maxlength="80" autocomplete="off" placeholder="For example: butterfly">
+            <span id="wordHint" class="fhint"></span>
+          </div>
+        </div>
+        <div class="fg">
+          <h3>Picture</h3>
+          <div class="field">
+            <label for="pic">Choose a picture (optional)</label>
+            <input id="pic" type="file" accept="image/*">
+          </div>
+          <div class="preview" id="preview" hidden>
+            <img id="previewImg" alt="Preview of the chosen picture">
+            <button type="button" class="quiet" id="editPic">Edit picture</button>
+            <button type="button" class="quiet" id="clearPic">Remove picture</button>
+          </div>
+        </div>
+        <div class="fg">
+          <h3>Voice</h3>
+          <div class="field recfield" id="recAdd">
+            <label>Your own voice (optional)</label>
+            <div class="recrow">
+              <button type="button" class="quiet" data-r="rec">Record</button>
+              <button type="button" class="quiet" data-r="play" hidden>Play</button>
+              <button type="button" class="quiet danger" data-r="del" hidden>Remove</button>
+            </div>
+            <span class="fhint" data-r="stat" role="status" aria-live="polite"></span>
+            <span class="fhint">Up to 10 seconds. When a card has a recording, the app plays it instead of the computer voice.</span>
+          </div>
+        </div>
+        <div class="fg">
+          <h3>Category and speed</h3>
+          <div class="two">
+            <div class="field">
+              <label for="addCat">Category</label>
+              <select id="addCat"></select>
+            </div>
+            <div class="field">
+              <label for="addSpeed">Speed for this card</label>
+              <select id="addSpeed">
+              <option value="">Automatic (recommended)</option>
+              <option value="0.3">Very slow (0.3x)</option>
+              <option value="0.5">Slow (0.5x)</option>
+              <option value="0.7">Medium (0.7x)</option>
+              <option value="0.8">Clear (0.8x)</option>
+              <option value="1">Normal (1.0x)</option>
+              <option value="1.2">Fast (1.2x)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="actions-row">
+          <button type="submit" class="primary">Add card</button>
+        </div>
+      </div>
+    </form>
+    <p id="formMsg" class="msg" role="alert"></p>
+    <p id="formOk" class="ok" role="status" hidden><span id="formOkText"></span> <button type="button" class="quiet" id="seeCards">See cards</button></p>
+  </section>
+
+  <section class="add" id="panelSettings" role="tabpanel" aria-labelledby="tabSettings" hidden>
+    <h2>Settings</h2>
+    <div class="fg first">
+      <h3>Language and voice</h3>
+      <div class="two">
+        <div class="field">
+          <label for="lang">Language</label>
+          <select id="lang"></select>
+        </div>
+        <div class="field">
+          <label for="voiceSel">Voice</label>
+          <select id="voiceSel"></select>
+        </div>
+      </div>
+      <button type="button" class="quiet" id="sampleBtn">Hear a sample</button>
+      <p id="voiceNote" class="note" role="status" aria-live="polite"></p>
+    </div>
+    <div class="fg">
+      <h3>Reading speed</h3>
+      <label class="chk"><input type="checkbox" id="autoRate"> Automatic speed (recommended)</label>
+      <div class="field">
+        <label for="rate">Manual speed <output id="rateOut" for="rate"></output></label>
+        <input type="range" id="rate" min="0.1" max="1.4" step="0.1">
+      </div>
+      <p class="fhint">Automatic reads each word clearly at about 0.8x and speeds up long phrases so they finish before the next repeat. Each card can also have its own speed. Set it in the Add card tab or with Edit in the Manage tab.</p>
+    </div>
+    <div class="fg" id="updGroup" hidden>
+      <h3>App updates</h3>
+      <p class="fhint">Checks your GitHub page for newer app files. Your cards and recordings stay on this device.</p>
+      <p class="fhint" id="updVer"></p>
+      <div class="tools">
+        <button type="button" class="quiet" id="updCheck">Check for updates</button>
+        <button type="button" class="primary" id="updDo" hidden>Update now</button>
+      </div>
+      <p id="updMsg" class="note" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="add" id="panelBackup" role="tabpanel" aria-labelledby="tabBackup" hidden>
+    <h2>Backup and restore</h2>
+    <p class="sub" id="bkSummary" style="margin:0"></p>
+
+    <div class="bk">
+      <h3>Save your cards to a file</h3>
+      <p>Downloads one file named cards.json with all your categories, words, pictures, voice recordings and speed levels. Keep that name. Copy the file into your repository next to index.html, then commit and push it.</p>
+      <button type="button" class="primary" id="exportBtn">Download cards.json</button>
+      <p>If nothing downloads, open the installed app or the page in a normal browser tab. Downloads can be blocked inside previews.</p>
+    </div>
+
+    <div class="bk">
+      <h3>Restore from a file</h3>
+      <p>Pick a cards.json file you saved before. It works on any device.</p>
+      <div class="field">
+        <label for="importFile">Backup file</label>
+        <input id="importFile" type="file" accept=".json,application/json">
+      </div>
+      <fieldset class="radios">
+        <legend class="sr" style="position:absolute;left:-9999px">How to restore</legend>
+        <label><input type="radio" name="impMode" value="add" checked> Add to my cards</label>
+        <label><input type="radio" name="impMode" value="replace"> Replace all my cards</label>
+      </fieldset>
+      <button type="button" class="primary" id="importBtn">Restore cards</button>
+    </div>
+
+    <div class="bk">
+      <h3>Load the starting cards from the app files</h3>
+      <p>If your repository has a cards.json file next to index.html, a new install starts with those cards. This button adds any cards from that file that this device does not have yet.</p>
+      <button type="button" class="quiet" id="loadRepoBtn">Load cards.json from the app</button>
+    </div>
+
+    <p id="bkMsg" role="status" class="msg"></p>
+  </section>
+
+  <section class="add" id="panelManage" role="tabpanel" aria-labelledby="tabManage" hidden>
+    <h2>Manage cards</h2>
+    <p class="sub" style="margin:0">Edit, delete or reorder cards and categories here. Use the arrows to change the order inside a category. The Cards tab is only for listening.</p>
+
+    <div class="mgrp">
+      <div class="mhead"><h3>Categories</h3><button type="button" class="quiet" id="newCat">+ New category</button></div>
+      <form id="catForm" class="catform" hidden novalidate>
+        <div class="field grow">
+          <label for="catName">Category name</label>
+          <input id="catName" type="text" maxlength="30" autocomplete="off" placeholder="For example: Animals">
+        </div>
+        <button type="submit" class="primary" id="catSubmit">Add category</button>
+        <button type="button" class="quiet" id="catCancel">Cancel</button>
+      </form>
+      <p id="catMsg" class="msg" role="alert"></p>
+      <ul id="mCats" class="mlist"></ul>
+    </div>
+
+    <div class="mgrp">
+      <div class="mhead"><h3>Cards</h3>
+        <div class="field mfilter"><label for="mFilter">Show</label><select id="mFilter"></select></div>
+      </div>
+      <ul id="mCards" class="mlist"></ul>
+      <div class="actions"><button type="button" class="quiet" id="clearEx" hidden>Remove example cards</button><button type="button" class="quiet danger" id="clearAll">Delete all cards and categories</button></div>
+    </div>
+  </section>
+
+  <section id="panelCards" role="tabpanel" aria-labelledby="tabCards">
+    <nav id="cats" class="cats" aria-label="Categories"></nav>
+    <div class="row">
+      <h2 id="cardsH">Your cards</h2>
+    </div>
+    <div id="groups"><p class="empty">Loading your cards…</p></div>
+  </section>
+</main>
+
+<div id="sheet" class="sheet" hidden>
+  <form id="editForm" class="panel" role="dialog" aria-modal="true" aria-labelledby="sheetH" novalidate>
+    <h2 id="sheetH">Edit card</h2>
+    <div class="field">
+      <label for="editWord">Word or phrase</label>
+      <input id="editWord" type="text" maxlength="80" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="editFile">Picture</label>
+      <div class="preview" id="editPreview" hidden>
+        <img id="editImg" alt="Picture on this card">
+        <button type="button" class="quiet" id="editPicBtn">Edit picture</button>
+        <button type="button" class="quiet danger" id="editPicDel">Remove</button>
+      </div>
+      <input id="editFile" type="file" accept="image/*">
+    </div>
+    <div class="field">
+      <label for="editCat">Category</label>
+      <select id="editCat"></select>
+    </div>
+    <div class="field">
+      <label for="editSpeed">Speed for this card</label>
+      <select id="editSpeed">
+        <option value="">Automatic (recommended)</option>
+          <option value="0.3">Very slow (0.3x)</option>
+          <option value="0.5">Slow (0.5x)</option>
+          <option value="0.7">Medium (0.7x)</option>
+          <option value="0.8">Clear (0.8x)</option>
+          <option value="1">Normal (1.0x)</option>
+          <option value="1.2">Fast (1.2x)</option>
+      </select>
+      <span class="fhint">Automatic picks the best speed for each word. Choose a level to set it yourself.</span>
+    </div>
+    <div class="field recfield" id="recEdit">
+      <label>Your own voice (optional)</label>
+      <div class="recrow">
+        <button type="button" class="quiet" data-r="rec">Record</button>
+        <button type="button" class="quiet" data-r="play" hidden>Play</button>
+        <button type="button" class="quiet danger" data-r="del" hidden>Remove</button>
+      </div>
+      <span class="fhint" data-r="stat" role="status" aria-live="polite"></span>
+      <span class="fhint">Up to 10 seconds. When a card has a recording, the app plays it instead of the computer voice.</span>
+    </div>
+    <p id="editMsg" class="msg" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="quiet danger" id="editDelete">Delete card</button>
+      <span class="spacer"></span>
+      <button type="button" class="quiet" id="editCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</div>
+
+<div id="ied" class="sheet ied" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="iedH">
+    <h2 id="iedH">Edit picture</h2>
+    <div class="iedbox"><canvas id="iedCv" tabindex="0" aria-label="Picture preview. Drag, or use the arrow keys, to move the picture."></canvas></div>
+    <span class="fhint">Drag the picture to move it.</span>
+    <div class="actions">
+      <button type="button" class="quiet" id="iedLeft">Rotate left</button>
+      <button type="button" class="quiet" id="iedRight">Rotate right</button>
+      <button type="button" class="quiet" id="iedFlip">Flip</button>
+    </div>
+    <div class="field">
+      <label for="iedShape">Crop shape</label>
+      <select id="iedShape"><option value="0">Original</option><option value="1">Square</option><option value="1.3333">Wide (4:3)</option><option value="0.75">Tall (3:4)</option></select>
+    </div>
+    <div class="field"><label for="iedZoom">Zoom</label><input id="iedZoom" type="range" min="1" max="4" step="0.05"></div>
+    <div class="field"><label for="iedLight">Brightness</label><input id="iedLight" type="range" min="0.5" max="1.5" step="0.05"></div>
+    <div class="actions">
+      <button type="button" class="quiet" id="iedReset">Reset</button>
+      <span class="spacer"></span>
+      <button type="button" class="quiet" id="iedCancel">Cancel</button>
+      <button type="button" class="primary" id="iedOk">Use picture</button>
+    </div>
+  </div>
+</div>
+
+<div id="zoom" class="zoom" hidden>
+  <div id="zpanel" class="zpanel" role="dialog" aria-modal="true" aria-labelledby="zword">
+    <div class="zhead">
+      <div id="ring" class="ring" aria-hidden="true">
+        <svg viewBox="0 0 80 80"><circle class="track" cx="40" cy="40" r="36"></circle><circle id="ringProg" class="prog" cx="40" cy="40" r="36"></circle></svg>
+        <span id="ringSecs" class="secs">7</span>
+      </div>
+      <div class="zinfo">
+        <span id="zstatus" class="zstatus" role="status" aria-live="polite"></span>
+        <span id="pips" class="pips" aria-hidden="true"></span>
+      </div>
+      <button type="button" class="quiet" id="zclose">Close</button>
+    </div>
+    <div id="zstage" class="zstage" role="button" tabindex="0" aria-label="Hear it again">
+      <span class="zpic" id="zpic"></span>
+      <span class="zword" id="zword"></span>
+    </div>
+    <div class="zfoot"><span class="zhint">Tap the card to hear it again now</span></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden><div><span id="toastText"></span><button type="button" id="toastUndo">Undo</button></div></div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'tap-and-speak-v1';
+  var DB_NAME = 'tap-and-speak', STORE = 'kv';
+  var LANGS = [
+    ['en-US', 'English (US)', 'English'],
+    ['en-GB', 'English (UK)', 'English'],
+    ['en-AU', 'English (Australia)', 'English'],
+    ['es-ES', 'Spanish (Spain)', 'Español'],
+    ['es-MX', 'Spanish (Mexico)', 'Español'],
+    ['fr-FR', 'French', 'Français'],
+    ['de-DE', 'German', 'Deutsch'],
+    ['it-IT', 'Italian', 'Italiano'],
+    ['pt-BR', 'Portuguese (Brazil)', 'Português'],
+    ['pt-PT', 'Portuguese (Portugal)', 'Português'],
+    ['nl-NL', 'Dutch', 'Nederlands'],
+    ['sv-SE', 'Swedish', 'Svenska'],
+    ['pl-PL', 'Polish', 'Polski'],
+    ['ru-RU', 'Russian', 'Русский'],
+    ['uk-UA', 'Ukrainian', 'Українська'],
+    ['el-GR', 'Greek', 'Ελληνικά'],
+    ['tr-TR', 'Turkish', 'Türkçe'],
+    ['he-IL', 'Hebrew', 'עברית'],
+    ['ar-SA', 'Arabic', 'العربية'],
+    ['hi-IN', 'Hindi', 'हिन्दी'],
+    ['ta-IN', 'Tamil', 'தமிழ்'],
+    ['th-TH', 'Thai', 'ไทย'],
+    ['vi-VN', 'Vietnamese', 'Tiếng Việt'],
+    ['id-ID', 'Indonesian', 'Bahasa Indonesia'],
+    ['zh-CN', 'Chinese, Mandarin (Simplified)', '普通话'],
+    ['zh-TW', 'Chinese, Mandarin (Taiwan)', '國語'],
+    ['zh-HK', 'Chinese, Cantonese (Hong Kong)', '廣東話'],
+    ['ja-JP', 'Japanese', '日本語'],
+    ['ko-KR', 'Korean', '한국어']
+  ];
+  var ALIASES = { 'zh-HK': ['yue-hk', 'yue'] };
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- example data ---------- */
+  function svgUri(inner, bg) {
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="' + bg + '"/>' + inner + '</svg>';
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(s);
+  }
+  function exampleData() {
+    // [category, colour number, background, [word, picture], ...]
+    var sets = [
+      ['Daily needs', 0, '#e2eefb', ['Water', '\ud83d\udca7'], ['Eat', '\ud83c\udf7d\ufe0f'], ['Toilet', '\ud83d\udebd'], ['Sleep', '\ud83d\udecf\ufe0f']],
+      ['Food', 3, '#e3f1e6', ['Apple', '\ud83c\udf4e'], ['Banana', '\ud83c\udf4c'], ['Milk', '\ud83e\udd5b'], ['Bread', '\ud83c\udf5e']],
+      ['Animals', 5, '#fdf0dc', ['Dog', '\ud83d\udc36'], ['Cat', '\ud83d\udc31'], ['Fish', '\ud83d\udc1f'], ['Elephant', '\ud83d\udc18']],
+      ['Vehicles', 1, '#f3e8f7', ['Car', '\ud83d\ude97'], ['Bus', '\ud83d\ude8c'], ['Train', '\ud83d\ude86'], ['Airplane', '\u2708\ufe0f']]
+    ];
+    var cats = [], cards = [];
+    sets.forEach(function (set, i) {
+      var cat = 'xk' + i;
+      cats.push({ id: cat, name: set[0], ci: set[1], example: true });
+      set.slice(3).forEach(function (item, n) {
+        cards.push({ id: cat + '-' + n, word: item[0], cat: cat, example: true,
+          img: svgUri('<text x="60" y="64" font-size="72" text-anchor="middle" dominant-baseline="central">' + item[1] + '</text>', set[2]) });
+      });
+    });
+    return { cats: cats, cards: cards };
+  }
+
+  // Swaps the old example cards for the current ones. Cards you made or edited are kept.
+  function refreshExamples() {
+    state.cards = state.cards.filter(function (c) { return !c.example; });
+    state.cats = state.cats.filter(function (c) {
+      return !c.example || state.cards.some(function (k) { return k.cat === c.id; });
+    });
+    var ex = exampleData(), map = {};
+    ex.cats.forEach(function (c) {
+      var same = state.cats.filter(function (x) { return x.name.toLowerCase() === c.name.toLowerCase(); })[0];
+      if (same) { map[c.id] = same.id; return; }
+      map[c.id] = c.id; state.cats.push(c);
+    });
+    ex.cards.forEach(function (c) { c.cat = map[c.cat]; state.cards.push(c); });
+  }
+
+  /* ---------- state and storage (IndexedDB, localStorage fallback) ---------- */
+  var state = { v: 3, cats: [], cards: [], lang: 'en-US', enDefault: true, exVer: 2, rate: 0.8, view: 'all', voices: {}, auto: true, dur: {} };
+  var undoData = null, toastTimer = null, saveTimer = null;
+
+  var dbp = null;
+  function getDb() {
+    if (dbp) return dbp;
+    dbp = new Promise(function (res, rej) {
+      try {
+        if (!window.indexedDB) { rej(new Error('no indexedDB')); return; }
+        var r = indexedDB.open(DB_NAME, 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore(STORE); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error); };
+        r.onblocked = function () { rej(new Error('blocked')); };
+      } catch (e) { rej(e); }
+    });
+    dbp.catch(function () { dbp = null; });
+    return dbp;
+  }
+  function idbGet(k) {
+    return getDb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var q = db.transaction(STORE, 'readonly').objectStore(STORE).get(k);
+        q.onsuccess = function () { res(q.result); };
+        q.onerror = function () { rej(q.error); };
+      });
+    });
+  }
+  function idbSet(k, v) {
+    return getDb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(v, k);
+        tx.oncomplete = function () { res(); };
+        tx.onerror = function () { rej(tx.error); };
+        tx.onabort = function () { rej(tx.error || new Error('aborted')); };
+      });
+    });
+  }
+  function flush() {
+    clearTimeout(saveTimer);
+    return idbSet('state', state).then(function () { return true; }).catch(function () {
+      try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
+    }).then(function (ok) {
+      if (!ok) showToast('Your changes could not be stored in this browser. They will be lost when you close the page.', false);
+    });
+  }
+  function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 150); }
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+
+  function load() {
+    return idbGet('state').catch(function () { return null; }).then(function (s) {
+      if (!s) {
+        try { var raw = localStorage.getItem(KEY); if (raw) s = JSON.parse(raw); } catch (e) { s = null; }
+      }
+      if (s && Array.isArray(s.cards)) {
+        var old = !s.v || s.v < 2;
+        state = {
+          v: 3,
+          cats: Array.isArray(s.cats) ? s.cats : [],
+          cards: s.cards.map(function (c) { c.cat = c.cat || null; return c; }),
+          lang: (!old && s.enDefault && s.lang) || 'en-US',
+          enDefault: true,
+          exVer: 2,
+          rate: (s.v >= 3 && +s.rate) ? +s.rate : 0.8,
+          view: s.view || 'all',
+          voices: (s.voices && typeof s.voices === 'object') ? s.voices : {},
+          auto: s.auto !== false,
+          dur: (s.dur && typeof s.dur === 'object') ? s.dur : {}
+        };
+        if (s.exVer !== 2) refreshExamples();
+        cleanup();
+      } else {
+        return fetchStarting().then(function (b) {
+          if (b && (b.cards.length || b.cats.length)) { state.cats = b.cats; state.cards = b.cards; }
+          else { var ex = exampleData(); state.cats = ex.cats; state.cards = ex.cards; }
+          cleanup();
+        });
+      }
+    });
+  }
+  function cleanup() {
+    var ids = {};
+    state.cats.forEach(function (c) { ids[c.id] = true; });
+    state.cards.forEach(function (c) { if (c.cat && !ids[c.cat]) c.cat = null; });
+    if (!LANGS.some(function (l) { return l[0] === state.lang; })) state.lang = 'en-US';
+    if (state.view !== 'all' && state.view !== 'none' && !ids[state.view]) state.view = 'all';
+    if (state.view === 'none' && !cardsIn('none').length) state.view = 'all';
+  }
+
+  /* ---------- helpers ---------- */
+  function uid(p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+  function catById(id) { for (var i = 0; i < state.cats.length; i++) if (state.cats[i].id === id) return state.cats[i]; return null; }
+  function cardsIn(key) {
+    return state.cards.filter(function (c) { return key === 'none' ? !c.cat : c.cat === key; });
+  }
+  function nextColor() {
+    for (var i = 0; i < 8; i++) if (!state.cats.some(function (c) { return c.ci === i; })) return i;
+    return state.cats.length % 8;
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function snapshot() {
+    undoData = {
+      cats: state.cats.map(function (c) { return Object.assign({}, c); }),
+      cards: state.cards.map(function (c) { return Object.assign({}, c); }),
+      view: state.view
+    };
+  }
+  function showToast(text, withUndo) {
+    $('toastText').textContent = text;
+    $('toastUndo').hidden = !withUndo;
+    $('toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { $('toast').hidden = true; undoData = null; }, 7000);
+  }
+  $('toastUndo').addEventListener('click', function () {
+    if (!undoData) return;
+    state.cats = undoData.cats; state.cards = undoData.cards; state.view = undoData.view;
+    undoData = null; $('toast').hidden = true;
+    cleanup(); save(); renderAll();
+  });
+
+  /* ---------- speech ---------- */
+  var synth = window.speechSynthesis || null;
+  var voices = [], speakId = 0;
+  var note = $('voiceNote');
+  function norm(t) { return String(t || '').toLowerCase().replace('_', '-'); }
+  function langVoices(tag) {
+    var want = norm(tag), base = want.split('-')[0], al = ALIASES[tag] || [], out = [];
+    voices.forEach(function (v) {
+      var l = norm(v.lang);
+      if (l === want || al.indexOf(l) > -1) out.push({ v: v, exact: 1 });
+      else if (l.split('-')[0] === base) out.push({ v: v, exact: 0 });
+    });
+    return out;
+  }
+  function quality(v) {
+    var n = (v.name || '').toLowerCase(), q = 0;
+    if (/natural|neural|enhanced|premium|wavenet|studio/.test(n)) q += 5;
+    if (/online/.test(n)) q += 2;
+    if (/google/.test(n)) q += 2;
+    if (/compact|espeak|robot|novelty|festival/.test(n)) q -= 6;
+    return q;
+  }
+  function bestVoice(tag) {
+    var list = langVoices(tag), best = null, bs = -99;
+    list.forEach(function (o) {
+      var sc = o.exact * 10 + quality(o.v);
+      if (sc > bs) { bs = sc; best = o.v; }
+    });
+    return best;
+  }
+  function pickVoice(tag) {
+    var uri = state.voices && state.voices[tag];
+    if (uri) {
+      for (var i = 0; i < voices.length; i++) if (voices[i].voiceURI === uri) return voices[i];
+    }
+    return bestVoice(tag);
+  }
+  function renderVoiceSelect() {
+    var sel = $('voiceSel'); sel.textContent = '';
+    var o = document.createElement('option'); o.value = ''; o.textContent = 'Best available (automatic)'; sel.appendChild(o);
+    langVoices(state.lang).forEach(function (x) {
+      var op = document.createElement('option');
+      op.value = x.v.voiceURI;
+      op.textContent = x.v.name + (x.v.localService ? '' : ' (online)');
+      sel.appendChild(op);
+    });
+    var saved = state.voices && state.voices[state.lang];
+    var has = saved && Array.prototype.some.call(sel.options, function (p) { return p.value === saved; });
+    sel.value = has ? saved : '';
+  }
+  function updateHint() {
+    $('wordHint').textContent = norm(state.lang).indexOf('ta') === 0
+      ? 'For Tamil, type the word in Tamil letters (for example \u0b85\u0bae\u0bcd\u0bae\u0bbe). English letters will not sound right.'
+      : '';
+  }
+  var SAMPLES = { ta: '\u0bb5\u0ba3\u0b95\u0bcd\u0b95\u0bae\u0bcd', hi: '\u0928\u092e\u0938\u094d\u0924\u0947', en: 'Hello', es: 'Hola', fr: 'Bonjour', de: 'Hallo', it: 'Ciao', pt: 'Ol\u00e1', zh: '\u4f60\u597d', ja: '\u3053\u3093\u306b\u3061\u306f', ko: '\uc548\ub155\ud558\uc138\uc694', ar: '\u0645\u0631\u062d\u0628\u0627', ru: '\u041f\u0440\u0438\u0432\u0435\u0442', th: '\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35', he: '\u05e9\u05dc\u05d5\u05dd' };
+  function updateNote() {
+    if (!synth) { note.textContent = 'This browser cannot read text aloud. Try Chrome, Edge, Safari or Firefox.'; note.className = 'note warn'; return; }
+    if (!voices.length) { note.textContent = ''; note.className = 'note'; return; }
+    var v = pickVoice(state.lang), t, warn = false;
+    if (v) t = 'Voice: ' + v.name + ' (' + v.lang + ').';
+    else { t = 'This device has no voice for this language, so it may read with a default voice. Install one in your phone settings under text-to-speech.'; warn = true; }
+    if (!state.auto && state.rate <= 0.3) t += ' Very slow speeds can sound robotic. Try 0.5x or higher if the voice sounds rough.';
+    note.textContent = t; note.className = warn ? 'note warn' : 'note';
+  }
+  function loadVoices() { voices = synth ? synth.getVoices() : []; renderVoiceSelect(); updateNote(); }
+  if (synth) {
+    loadVoices();
+    if (synth.addEventListener) synth.addEventListener('voiceschanged', loadVoices);
+    else synth.onvoiceschanged = loadVoices;
+  }
+  /* ---------- automatic speed ---------- */
+  // Goal: a clear, slower-than-normal pace that still finishes before the next repeat.
+  var PREF_RATE = 0.8, FIT_SECONDS = 5.5;
+  function estDur(text) {
+    // rough seconds to say the text at normal speed
+    var chars = Array.from(String(text).trim()), latin = 0, other = 0, words = 0, i, ch;
+    for (i = 0; i < chars.length; i++) {
+      ch = chars[i];
+      if (/\s/.test(ch)) { words++; continue; }
+      var isLetter;
+      try { isLetter = /\p{L}/u.test(ch); } catch (e) { isLetter = true; }
+      if (!isLetter) continue;
+      if (/[A-Za-z\u00C0-\u024F]/.test(ch)) latin++; else other++;
+    }
+    return 0.35 + latin * 0.075 + other * 0.2 + words * 0.12;
+  }
+  function durKey(word) { return state.lang + '|' + String(word).trim().toLowerCase(); }
+  function autoRate(word) {
+    var d1 = (state.dur && state.dur[durKey(word)]) || estDur(word);
+    var r = PREF_RATE;
+    if (d1 / r > FIT_SECONDS) r = d1 / FIT_SECONDS;
+    return Math.round(Math.min(1.15, Math.max(0.5, r)) * 100) / 100;
+  }
+  function learnDur(word, rate, secs, cut) {
+    if (!(secs > 0.2 && secs < 30)) return;
+    if (!state.dur) state.dur = {};
+    if (Object.keys(state.dur).length > 400) state.dur = {};
+    var d1 = secs * rate * (cut ? 1.3 : 1), k = durKey(word), prev = state.dur[k];
+    state.dur[k] = Math.round((prev && !cut ? (prev + d1) / 2 : d1) * 100) / 100;
+    save();
+  }
+  function setSpeedSelect(sel, v) {
+    var val = v ? String(v) : '';
+    var has = Array.prototype.some.call(sel.options, function (o) { return o.value === val; });
+    if (!has) {
+      var o = document.createElement('option'); o.value = val; o.textContent = 'Custom (' + val + 'x)';
+      sel.appendChild(o);
+    }
+    sel.value = val;
+  }
+  function paintChip() {
+    var name = state.lang;
+    for (var i = 0; i < LANGS.length; i++) if (LANGS[i][0] === state.lang) { name = LANGS[i][1]; break; }
+    $('langChip').textContent = name + ' \u00b7 ' + (state.auto ? 'Auto speed' : state.rate.toFixed(1) + 'x');
+  }
+  function paintRate() {
+    $('rateOut').textContent = state.auto ? '(off while Automatic is on)' : state.rate.toFixed(1) + 'x';
+    $('rate').disabled = !!state.auto;
+    paintChip();
+  }
+  var player = null;
+  function stopAudio() { if (player) { try { player.pause(); } catch (e) {} } }
+  function playRecording(card, node) {
+    var id = ++speakId;
+    if (synth) synth.cancel();
+    var live = document.querySelectorAll('.speaking');
+    for (var i = 0; i < live.length; i++) live[i].classList.remove('speaking');
+    // one shared audio element, so phones that only allow sound after a tap keep allowing it for timed repeats
+    if (!player) player = new Audio();
+    try { player.pause(); } catch (e) {}
+    var done = function () { if (id === speakId && node) node.classList.remove('speaking'); };
+    player.onended = done; player.onerror = done;
+    player.src = card.audio; player.volume = 1;
+    if (node) node.classList.add('speaking');
+    var pr = player.play();
+    if (pr && pr.catch) pr.catch(done);
+  }
+  function speak(card, node) {
+    if (card.audio) { playRecording(card, node); return; }
+    if (!synth) { updateNote(); return; }
+    stopAudio();
+    if (!voices.length) { try { voices = synth.getVoices(); } catch (e) {} }
+    var id = ++speakId;
+    synth.cancel();
+    var live = document.querySelectorAll('.speaking');
+    for (var i = 0; i < live.length; i++) live[i].classList.remove('speaking');
+    var u = new SpeechSynthesisUtterance(card.word);
+    u.lang = state.lang;
+    var v = pickVoice(state.lang);
+    if (v) { u.voice = v; u.lang = v.lang; }
+    var r = card.speed ? card.speed : (state.auto ? autoRate(card.word) : state.rate), t0 = 0;
+    u.rate = r;
+    u.pitch = 1;
+    u.volume = 1;
+    var done = function () { if (id === speakId && node) node.classList.remove('speaking'); };
+    u.onstart = function () { t0 = Date.now(); };
+    u.onend = function () { if (t0) learnDur(card.word, r, (Date.now() - t0) / 1000, false); done(); };
+    u.onerror = function (ev) {
+      // cut off by the next repeat after a long time: the word needs a faster speed
+      if (t0 && ev && (ev.error === 'interrupted' || ev.error === 'canceled')) {
+        var e = (Date.now() - t0) / 1000;
+        if (e >= 5.5) learnDur(card.word, r, e, true);
+      }
+      done();
+    };
+    if (node) node.classList.add('speaking');
+    // a short pause after cancel() keeps some phones from dropping the new word
+    setTimeout(function () { if (id === speakId) synth.speak(u); }, 60);
+  }
+
+  /* ---------- zoom: a tapped card fills a 16:9 stage, is read 5 times, 15 seconds apart ---------- */
+  var SEG = 12000, READS = 5, TOTAL = SEG * READS;
+  var zCard = null, zStart = 0, zTick = null, zRead = 0, zLock = null, zEndTimer = null;
+  var CIRC = 2 * Math.PI * 36;
+  function buildPips() {
+    var box = $('pips'); box.textContent = '';
+    for (var i = 0; i < READS; i++) box.appendChild(el('span', 'pip'));
+  }
+  function paintZoom(elapsed) {
+    var phase = Math.min(READS - 1, Math.floor(elapsed / SEG));
+    var inSeg = elapsed - phase * SEG;
+    var left = Math.max(0, Math.ceil((SEG - inSeg) / 1000));
+    var final = phase >= READS - 1;
+    $('ringProg').style.strokeDasharray = String(CIRC);
+    $('ringProg').style.strokeDashoffset = String(CIRC * (inSeg / SEG));
+    $('ringSecs').textContent = String(left);
+    $('ring').classList.toggle('final', final);
+    $('zstatus').textContent = 'Read ' + (phase + 1) + ' of ' + READS + '. ' + (final ? 'Closing in ' : 'Next read in ') + left + ' seconds';
+    var pips = $('pips').children;
+    for (var i = 0; i < pips.length; i++) {
+      pips[i].className = 'pip' + (i < phase ? ' done' : (i === phase ? ' now' : ''));
+    }
+  }
+  function zoomStep() {
+    var elapsed = Date.now() - zStart;
+    if (elapsed >= TOTAL) { closeZoom(true); return; }
+    var phase = Math.min(READS - 1, Math.floor(elapsed / SEG));
+    if (elapsed < SEG * READS && phase >= zRead) { zRead = phase + 1; speak(zCard, $('zstage')); }
+    paintZoom(elapsed);
+  }
+  function onZoomKey(ev) { if (ev.key === 'Escape') closeZoom(true); }
+  function wake() {
+    try {
+      if (navigator.wakeLock && navigator.wakeLock.request) {
+        navigator.wakeLock.request('screen').then(function (l) { zLock = l; }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function openZoom(card) {
+    zCard = card; zRead = 0;
+    var stage = $('zstage'), pic = $('zpic');
+    $('zword').textContent = card.word;
+    pic.textContent = '';
+    if (card.img) {
+      var im = document.createElement('img'); im.src = card.img; im.alt = '';
+      pic.appendChild(im); stage.classList.remove('noimg');
+    } else { stage.classList.add('noimg'); }
+    buildPips();
+    $('zoom').hidden = false;
+    zStart = Date.now();
+    clearInterval(zTick);
+    zoomStep();
+    zTick = setInterval(zoomStep, 100);
+    clearTimeout(zEndTimer); zEndTimer = setTimeout(zoomStep, TOTAL + 50);
+    wake();
+    document.addEventListener('keydown', onZoomKey);
+    $('zclose').focus();
+  }
+  function closeZoom(stopSpeech) {
+    clearInterval(zTick); zTick = null; clearTimeout(zEndTimer);
+    if (stopSpeech) { if (synth) synth.cancel(); stopAudio(); }
+    if (zLock) { try { zLock.release(); } catch (e) {} zLock = null; }
+    $('zoom').hidden = true;
+    $('zstage').classList.remove('speaking');
+    document.removeEventListener('keydown', onZoomKey);
+    var b = zCard ? document.querySelector('[data-card="' + zCard.id + '"]') : null;
+    zCard = null;
+    if (b) b.focus();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && zCard) { wake(); zoomStep(); }
+  });
+  window.addEventListener('focus', function () { if (zCard) zoomStep(); });
+  window.addEventListener('pageshow', function () { if (zCard) zoomStep(); });
+  $('zclose').addEventListener('click', function () { closeZoom(true); });
+  $('zstage').addEventListener('click', function () { if (zCard) speak(zCard, $('zstage')); });
+  $('zstage').addEventListener('keydown', function (ev) {
+    if ((ev.key === 'Enter' || ev.key === ' ') && zCard) { ev.preventDefault(); speak(zCard, $('zstage')); }
+  });
+
+  /* ---------- tabs ---------- */
+  var TABS = ['cards', 'add', 'manage', 'settings', 'backup'];
+  var TAB_IDS = { cards: ['tabCards', 'panelCards'], add: ['tabAdd', 'panelAdd'], manage: ['tabManage', 'panelManage'], settings: ['tabSettings', 'panelSettings'], backup: ['tabBackup', 'panelBackup'] };
+  function showTab(name, focus) {
+    TABS.forEach(function (n) {
+      var on = n === name;
+      $(TAB_IDS[n][1]).hidden = !on;
+      var t = $(TAB_IDS[n][0]);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+    });
+    if (name === 'add') $('formOk').hidden = true; else recAdd.cancel();
+    if (name === 'manage') { closeCatForm(); renderManage(); }
+    if (name === 'settings') { renderVoiceSelect(); updateNote(); }
+    if (name === 'add') updateLive();
+    if (name === 'backup') { updateBackupSummary(); setBk('', false); }
+    if (focus) $(TAB_IDS[name][0]).focus();
+  }
+  TABS.forEach(function (n) {
+    $(TAB_IDS[n][0]).addEventListener('click', function () { showTab(n); });
+    $(TAB_IDS[n][0]).addEventListener('keydown', function (ev) {
+      var d = ev.key === 'ArrowRight' ? 1 : (ev.key === 'ArrowLeft' ? -1 : 0);
+      if (!d) return;
+      ev.preventDefault();
+      showTab(TABS[(TABS.indexOf(n) + d + TABS.length) % TABS.length], true);
+    });
+  });
+  $('seeCards').addEventListener('click', function () {
+    showTab('cards');
+    setView(lastAddedCat || (state.cats.length ? 'none' : 'all'));
+  });
+
+  /* ---------- rendering ---------- */
+  var SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  var PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+
+  function fillCatSelect(sel, value) {
+    sel.textContent = '';
+    var o = el('option', '', 'No category'); o.value = ''; sel.appendChild(o);
+    state.cats.forEach(function (c) { var op = el('option', '', c.name); op.value = c.id; sel.appendChild(op); });
+    sel.value = value && catById(value) ? value : '';
+  }
+
+  function renderCats() {
+    var bar = $('cats'); bar.textContent = '';
+    function chip(label, key, count, ci) {
+      var b = el('button', 'chip'); b.type = 'button';
+      b.setAttribute('aria-pressed', state.view === key ? 'true' : 'false');
+      if (ci != null) { var d = el('span', 'dot'); d.style.background = 'var(--c' + ci + ')'; b.appendChild(d); }
+      b.appendChild(el('span', '', label));
+      b.appendChild(el('span', 'cnt', String(count)));
+      b.addEventListener('click', function () { setView(key); });
+      return b;
+    }
+    bar.appendChild(chip('All', 'all', state.cards.length, null));
+    state.cats.forEach(function (c) { bar.appendChild(chip(c.name, c.id, cardsIn(c.id).length, c.ci)); });
+    var un = cardsIn('none').length;
+    if (state.cats.length && un) bar.appendChild(chip('Uncategorized', 'none', un, null));
+  }
+
+  function cardEl(c) {
+    var wrap = el('div', 'cardwrap');
+    var btn = el('button', 'card'); btn.type = 'button';
+    btn.setAttribute('aria-label', 'Hear ' + c.word + (c.audio ? ' (your recording)' : ''));
+    var pic = el('span', 'pic');
+    if (c.img) { var im = document.createElement('img'); im.src = c.img; im.alt = ''; pic.appendChild(im); }
+    else pic.innerHTML = SPEAKER;
+    btn.appendChild(pic);
+    btn.appendChild(el('span', 'word', c.word));
+    if (c.example) btn.appendChild(el('span', 'ex', 'Example'));
+    btn.setAttribute('data-card', c.id);
+    btn.addEventListener('click', function () { openZoom(c); });
+    wrap.appendChild(btn);
+    if (c.audio) {
+      var bd = el('span', 'recbadge'); bd.title = 'Your recording';
+      bd.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+      wrap.appendChild(bd);
+    }
+    return wrap;
+  }
+  function gridEl(cards) {
+    var g = el('div', 'grid');
+    cards.forEach(function (c) { g.appendChild(cardEl(c)); });
+    return g;
+  }
+  function groupEl(title, ci, cards) {
+    var s = el('section', 'group');
+    var h = el('h3', 'gh');
+    if (ci != null) { var d = el('span', 'dot'); d.style.background = 'var(--c' + ci + ')'; h.appendChild(d); }
+    h.appendChild(el('span', '', title));
+    h.appendChild(el('span', 'cnt', String(cards.length)));
+    s.appendChild(h);
+    if (cards.length) s.appendChild(gridEl(cards));
+    else s.appendChild(el('p', 'hint', 'No cards here yet. Use the Add card tab and choose this category.'));
+    return s;
+  }
+  function renderCards() {
+    var box = $('groups'); box.textContent = '';
+    var v = state.view, cat = catById(v);
+    $('cardsH').textContent = cat ? cat.name : (v === 'none' ? 'Uncategorized' : 'Your cards');
+    if (v === 'all') {
+      if (!state.cards.length && !state.cats.length) {
+        box.appendChild(el('p', 'empty', 'No cards yet. Open the Add card tab to make your first one.'));
+      } else if (!state.cats.length) {
+        box.appendChild(gridEl(state.cards));
+      } else {
+        state.cats.forEach(function (c) { box.appendChild(groupEl(c.name, c.ci, cardsIn(c.id))); });
+        var un = cardsIn('none');
+        if (un.length) box.appendChild(groupEl('Uncategorized', null, un));
+      }
+    } else {
+      var list = cardsIn(v);
+      if (list.length) box.appendChild(gridEl(list));
+      else box.appendChild(el('p', 'empty', 'No cards in this category yet. Use the Add card tab and choose this category.'));
+    }
+  }
+  var addCatVal = '';
+  function renderAll() {
+    renderCats();
+    fillCatSelect($('addCat'), addCatVal);
+    updateLive();
+    renderCards();
+    renderManage();
+  }
+  function setView(key) {
+    state.view = key;
+    if (catById(key)) addCatVal = key;
+    closeCatForm();
+    save(); renderAll();
+  }
+  $('addCat').addEventListener('change', function () { addCatVal = $('addCat').value; });
+
+  /* ---------- categories ---------- */
+  var catMode = 'new', catTarget = null;
+  function openCatForm(mode, id) {
+    catMode = mode; catTarget = id || null;
+    $('catMsg').textContent = '';
+    $('catForm').hidden = false;
+    $('catSubmit').textContent = mode === 'new' ? 'Add category' : 'Save name';
+    var cat = catTarget ? catById(catTarget) : null;
+    $('catName').value = mode === 'rename' && cat ? cat.name : '';
+    $('catName').focus();
+  }
+  function closeCatForm() { $('catForm').hidden = true; $('catMsg').textContent = ''; catTarget = null; }
+  $('catCancel').addEventListener('click', closeCatForm);
+  $('newCat').addEventListener('click', function () { openCatForm('new'); });
+  $('catForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('catName').value.trim();
+    var msg = $('catMsg');
+    if (!name) { msg.textContent = 'Type a name for the category.'; return; }
+    var cur = catTarget ? catById(catTarget) : null;
+    var dup = state.cats.some(function (c) {
+      return c.name.toLowerCase() === name.toLowerCase() && !(catMode === 'rename' && cur && c.id === cur.id);
+    });
+    if (dup) { msg.textContent = 'You already have a category with that name.'; return; }
+    if (catMode === 'new') {
+      var c = { id: uid('k'), name: name, ci: nextColor() };
+      state.cats.push(c); addCatVal = c.id;
+    } else if (cur) {
+      cur.name = name; delete cur.example;
+    }
+    closeCatForm(); save(); renderAll();
+  });
+  function deleteCategory(id) {
+    var cat = catById(id);
+    if (!cat) return;
+    snapshot();
+    var moved = 0;
+    state.cards.forEach(function (c) { if (c.cat === cat.id) { c.cat = null; moved++; } });
+    state.cats = state.cats.filter(function (c) { return c.id !== cat.id; });
+    if (addCatVal === cat.id) addCatVal = '';
+    if (state.view === cat.id) state.view = moved ? 'none' : 'all';
+    if (mFilterVal === cat.id) mFilterVal = 'all';
+    closeCatForm(); save(); renderAll();
+    showToast('Category deleted' + (moved ? '. ' + moved + (moved === 1 ? ' card' : ' cards') + ' moved to Uncategorized.' : '.'), true);
+  }
+
+  /* ---------- manage tab ---------- */
+  var mFilterVal = 'all', mFocus = null;
+  function moveCard(id, dir) {
+    var c = state.cards.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    var peers = cardsIn(c.cat || 'none');
+    var i = peers.indexOf(c), j = i + dir;
+    if (j < 0 || j >= peers.length) return;
+    var a = state.cards.indexOf(c), b = state.cards.indexOf(peers[j]);
+    state.cards[a] = peers[j]; state.cards[b] = c;
+    mFocus = id + ':' + (dir < 0 ? 'up' : 'down');
+    save(); renderAll();
+  }
+  function renderManage() {
+    var list = $('mCats'); list.textContent = '';
+    if (!state.cats.length) list.appendChild(el('li', 'mempty', 'No categories yet. Tap "+ New category" to make one.'));
+    state.cats.forEach(function (c) {
+      var li = el('li', 'mrow');
+      var tx = el('div', 'mtext');
+      var nm = el('div', 'mname');
+      var d = el('span', 'dot'); d.style.background = 'var(--c' + c.ci + ')'; nm.appendChild(d);
+      nm.appendChild(el('span', '', c.name));
+      tx.appendChild(nm);
+      var n = cardsIn(c.id).length;
+      tx.appendChild(el('div', 'mmeta', n + (n === 1 ? ' card' : ' cards')));
+      li.appendChild(tx);
+      var ac = el('div', 'macts');
+      var rn = el('button', 'quiet', 'Rename'); rn.type = 'button';
+      rn.setAttribute('aria-label', 'Rename category ' + c.name);
+      rn.addEventListener('click', function () { openCatForm('rename', c.id); });
+      var dl = el('button', 'quiet danger', 'Delete'); dl.type = 'button';
+      dl.setAttribute('aria-label', 'Delete category ' + c.name);
+      dl.addEventListener('click', function () { deleteCategory(c.id); });
+      ac.appendChild(rn); ac.appendChild(dl); li.appendChild(ac);
+      list.appendChild(li);
+    });
+
+    var sel = $('mFilter'); sel.textContent = '';
+    function opt(v, t) { var o = el('option', '', t); o.value = v; sel.appendChild(o); }
+    opt('all', 'All cards (' + state.cards.length + ')');
+    state.cats.forEach(function (c) { opt(c.id, c.name + ' (' + cardsIn(c.id).length + ')'); });
+    if (state.cats.length) opt('none', 'Uncategorized (' + cardsIn('none').length + ')');
+    if (mFilterVal !== 'all' && mFilterVal !== 'none' && !catById(mFilterVal)) mFilterVal = 'all';
+    sel.value = mFilterVal;
+
+    var cl = $('mCards'); cl.textContent = '';
+    var groups = [];
+    if (mFilterVal === 'all') {
+      if (state.cats.length) {
+        state.cats.forEach(function (c) { var l = cardsIn(c.id); if (l.length) groups.push({ title: c.name, ci: c.ci, cards: l }); });
+        var un = cardsIn('none'); if (un.length) groups.push({ title: 'Uncategorized', ci: null, cards: un });
+      } else if (state.cards.length) groups.push({ title: null, ci: null, cards: state.cards.slice() });
+    } else {
+      var one = cardsIn(mFilterVal);
+      if (one.length) groups.push({ title: null, ci: null, cards: one });
+    }
+    if (!groups.length) cl.appendChild(el('li', 'mempty', state.cards.length ? 'No cards here.' : 'No cards yet. Open the Add card tab to make your first one.'));
+    var focusSel = mFocus; mFocus = null;
+    groups.forEach(function (g) {
+      if (g.title) {
+        var gh = el('li', 'mgh');
+        if (g.ci != null) { var d = el('span', 'dot'); d.style.background = 'var(--c' + g.ci + ')'; gh.appendChild(d); }
+        gh.appendChild(el('span', '', g.title));
+        cl.appendChild(gh);
+      }
+      g.cards.forEach(function (c, idx) {
+        var li = el('li', 'mrow');
+        var th = el('span', 'mthumb');
+        if (c.img) { var im = document.createElement('img'); im.src = c.img; im.alt = ''; th.appendChild(im); }
+        else th.innerHTML = SPEAKER;
+        li.appendChild(th);
+        var tx = el('div', 'mtext');
+        tx.appendChild(el('div', 'mname', c.word));
+        var cat = catById(c.cat);
+        var meta = (cat ? cat.name : 'No category') + ' \u00b7 ' + (c.speed ? c.speed + 'x' : 'Auto speed') + (c.audio ? ' \u00b7 Your voice' : '') + (c.example ? ' \u00b7 Example' : '');
+        tx.appendChild(el('div', 'mmeta', meta));
+        li.appendChild(tx);
+        var mv = el('div', 'mmove');
+        [['up', '\u25b2', 'Move ' + c.word + ' up', idx === 0], ['down', '\u25bc', 'Move ' + c.word + ' down', idx === g.cards.length - 1]].forEach(function (d) {
+          var bt = el('button', 'quiet mbtn', d[1]); bt.type = 'button';
+          bt.setAttribute('aria-label', d[2]); bt.setAttribute('data-mv', c.id + ':' + d[0]);
+          bt.disabled = d[3];
+          bt.addEventListener('click', function () { moveCard(c.id, d[0] === 'up' ? -1 : 1); });
+          mv.appendChild(bt);
+        });
+        li.appendChild(mv);
+        var ac = el('div', 'macts');
+        var ed = el('button', 'quiet', 'Edit'); ed.type = 'button';
+        ed.setAttribute('aria-label', 'Edit ' + c.word); ed.setAttribute('data-edit', c.id);
+        ed.addEventListener('click', function () { openEdit(c.id); });
+        var dl = el('button', 'quiet danger', 'Delete'); dl.type = 'button';
+        dl.setAttribute('aria-label', 'Delete ' + c.word);
+        dl.addEventListener('click', function () {
+          snapshot();
+          state.cards = state.cards.filter(function (x) { return x.id !== c.id; });
+          cleanup(); save(); renderAll();
+          showToast('Card deleted', true);
+        });
+        ac.appendChild(ed); ac.appendChild(dl); li.appendChild(ac);
+        cl.appendChild(li);
+      });
+    });
+    if (focusSel) {
+      var f = cl.querySelector('[data-mv="' + focusSel + '"]');
+      if (f && f.disabled) f = cl.querySelector('[data-mv="' + focusSel.split(':')[0] + ':' + (focusSel.slice(-2) === 'up' ? 'down' : 'up') + '"]');
+      if (f && !f.disabled) f.focus();
+    }
+    $('clearEx').hidden = !(state.cards.some(function (c) { return c.example; }) || state.cats.some(function (c) { return c.example; }));
+  }
+  $('mFilter').addEventListener('change', function () { mFilterVal = $('mFilter').value; renderManage(); });
+  $('clearEx').addEventListener('click', function () {
+    snapshot();
+    var gone = {};
+    state.cats.forEach(function (c) { if (c.example) gone[c.id] = true; });
+    state.cards = state.cards.filter(function (c) { return !c.example; });
+    state.cats = state.cats.filter(function (c) { return !c.example; });
+    state.cards.forEach(function (c) { if (c.cat && gone[c.cat]) c.cat = null; });
+    if (gone[addCatVal]) addCatVal = '';
+    cleanup(); save(); renderAll();
+    showToast('Example cards removed', true);
+  });
+
+  /* ---------- picture editor ---------- */
+  var ied = null;
+  function loadImg(src) {
+    // The built-in example drawings have no size of their own, so give them one.
+    if (src.indexOf('data:image/svg+xml;utf8,') === 0) src = src.replace('%3Csvg%20', '%3Csvg%20width%3D%22480%22%20height%3D%22480%22%20');
+    return new Promise(function (res, rej) {
+      var im = new Image();
+      im.onload = function () { res(im); };
+      im.onerror = rej;
+      im.src = src;
+    });
+  }
+  function iedDraw() {
+    var cv = $('iedCv'), cx = cv.getContext('2d'), im = ied.im;
+    var side = ied.turn % 2, rw = side ? im.height : im.width, rh = side ? im.width : im.height;
+    var ratio = ied.shape || rw / rh;
+    var w = Math.max(1, Math.round(ratio >= 1 ? 480 : 480 * ratio)), h = Math.max(1, Math.round(ratio >= 1 ? 480 / ratio : 480));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    var sc = Math.max(w / rw, h / rh) * ied.zoom;
+    var mx = Math.max(0, (rw * sc - w) / 2), my = Math.max(0, (rh * sc - h) / 2);
+    ied.x = Math.max(-mx, Math.min(mx, ied.x)); ied.y = Math.max(-my, Math.min(my, ied.y));
+    cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h);
+    cx.save();
+    cx.translate(w / 2 + ied.x, h / 2 + ied.y);
+    cx.scale(ied.flip ? -sc : sc, sc);
+    cx.rotate(ied.turn * Math.PI / 2);
+    cx.drawImage(im, -im.width / 2, -im.height / 2, im.width, im.height);
+    cx.restore();
+    if (ied.light !== 1) {
+      // Done pixel by pixel because some phones do not support canvas filters.
+      var d = cx.getImageData(0, 0, w, h), p = d.data;
+      for (var i = 0; i < p.length; i += 4) { p[i] *= ied.light; p[i + 1] *= ied.light; p[i + 2] *= ied.light; }
+      cx.putImageData(d, 0, 0);
+    }
+  }
+  function iedReset() {
+    ied.turn = 0; ied.flip = false; ied.zoom = 1; ied.light = 1; ied.shape = 0; ied.x = 0; ied.y = 0;
+    $('iedZoom').value = 1; $('iedLight').value = 1; $('iedShape').value = '0';
+    iedDraw();
+  }
+  function openEditor(src, done) {
+    var back = document.activeElement;
+    loadImg(src).then(function (im) {
+      ied = { im: im, done: done, back: back };
+      $('ied').hidden = false;
+      iedReset();
+      $('iedOk').focus();
+    }).catch(function () { showToast('That picture could not be opened.', false); });
+  }
+  function closeEditor() {
+    var back = ied && ied.back;
+    ied = null; $('ied').hidden = true;
+    if (back && back.focus) back.focus();
+  }
+  function iedMove(dx, dy) { ied.x += dx; ied.y += dy; iedDraw(); }
+  $('iedLeft').addEventListener('click', function () { ied.turn = (ied.turn + (ied.flip ? 1 : 3)) % 4; ied.x = ied.y = 0; iedDraw(); });
+  $('iedRight').addEventListener('click', function () { ied.turn = (ied.turn + (ied.flip ? 3 : 1)) % 4; ied.x = ied.y = 0; iedDraw(); });
+  $('iedFlip').addEventListener('click', function () { ied.flip = !ied.flip; ied.x = -ied.x; iedDraw(); });
+  $('iedShape').addEventListener('change', function () { ied.shape = +$('iedShape').value; ied.x = ied.y = 0; iedDraw(); });
+  $('iedZoom').addEventListener('input', function () { ied.zoom = +$('iedZoom').value; iedDraw(); });
+  $('iedLight').addEventListener('input', function () { ied.light = +$('iedLight').value; iedDraw(); });
+  $('iedReset').addEventListener('click', iedReset);
+  $('iedCancel').addEventListener('click', closeEditor);
+  $('iedOk').addEventListener('click', function () {
+    var data = $('iedCv').toDataURL('image/jpeg', 0.85), done = ied.done;
+    done(data); closeEditor();
+  });
+  var drag = null;
+  $('iedCv').addEventListener('pointerdown', function (ev) { drag = { x: ev.clientX, y: ev.clientY }; $('iedCv').setPointerCapture(ev.pointerId); });
+  $('iedCv').addEventListener('pointermove', function (ev) {
+    if (!drag || !ied) return;
+    var k = $('iedCv').width / $('iedCv').getBoundingClientRect().width;
+    iedMove((ev.clientX - drag.x) * k, (ev.clientY - drag.y) * k);
+    drag = { x: ev.clientX, y: ev.clientY };
+  });
+  ['pointerup', 'pointercancel'].forEach(function (n) { $('iedCv').addEventListener(n, function () { drag = null; }); });
+  $('iedCv').addEventListener('keydown', function (ev) {
+    var m = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[ev.key];
+    if (m) { ev.preventDefault(); iedMove(m[0], m[1]); }
+  });
+  window.addEventListener('keydown', function (ev) {
+    if (ied && ev.key === 'Escape') { ev.stopPropagation(); closeEditor(); }
+  }, true);
+
+  var editImg = null, editSrc = null;
+  function setEditImg(data) {
+    editImg = data;
+    $('editPreview').hidden = !data;
+    if (data) $('editImg').src = data;
+  }
+  $('editPicBtn').addEventListener('click', function () { openEditor(editSrc || editImg, setEditImg); });
+  $('editPicDel').addEventListener('click', function () { setEditImg(null); editSrc = null; $('editFile').value = ''; });
+  $('editFile').addEventListener('change', function (ev) {
+    var f = ev.target.files && ev.target.files[0], forId = editId;
+    if (!f) return;
+    $('editMsg').textContent = '';
+    Promise.all([processImage(f), processImage(f, 1600)]).then(function (r) {
+      if (editId !== forId) return;
+      editSrc = r[1]; setEditImg(r[0]);
+    }).catch(function () { $('editMsg').textContent = 'That picture could not be opened. Try a JPG or PNG file.'; });
+  });
+
+  $('clearAll').addEventListener('click', function () {
+    if (!window.confirm('Delete every card and category on this device? To keep a copy, cancel and use the Backup tab first.')) return;
+    snapshot();
+    state.cards = []; state.cats = []; state.view = 'all'; addCatVal = ''; mFilterVal = 'all';
+    closeCatForm(); save(); renderAll();
+    showToast('All cards and categories deleted', true);
+  });
+
+  /* ---------- edit sheet ---------- */
+  var editId = null;
+  function onKey(ev) { if (ev.key === 'Escape') closeEdit(); }
+  function openEdit(id) {
+    var c = state.cards.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    editId = id;
+    $('editMsg').textContent = '';
+    $('editWord').value = c.word;
+    editSrc = null; setEditImg(c.img || null); $('editFile').value = '';
+    fillCatSelect($('editCat'), c.cat);
+    recEdit.set(c.audio);
+    setSpeedSelect($('editSpeed'), c.speed);
+    $('sheet').hidden = false;
+    document.addEventListener('keydown', onKey);
+    $('editWord').focus();
+  }
+  function closeEdit() {
+    recEdit.cancel();
+    var id = editId;
+    editId = null;
+    $('sheet').hidden = true;
+    document.removeEventListener('keydown', onKey);
+    var b = id ? document.querySelector('[data-edit="' + id + '"]') : null;
+    if (b) b.focus();
+  }
+  $('sheet').addEventListener('click', function (ev) { if (ev.target === $('sheet')) closeEdit(); });
+  $('editCancel').addEventListener('click', closeEdit);
+  $('editForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var word = $('editWord').value.trim();
+    if (!word) { $('editMsg').textContent = 'The word cannot be empty.'; return; }
+    var c = state.cards.filter(function (x) { return x.id === editId; })[0];
+    if (!c) { closeEdit(); return; }
+    if (recEdit.busy()) { $('editMsg').textContent = 'Tap Stop to finish the recording first.'; return; }
+    c.word = word; c.img = editImg; c.cat = $('editCat').value || null; c.audio = recEdit.get() || null; c.speed = $('editSpeed').value ? +$('editSpeed').value : null; delete c.example;
+    cleanup(); save(); closeEdit(); renderAll();
+  });
+  $('editDelete').addEventListener('click', function () {
+    var id = editId;
+    snapshot();
+    state.cards = state.cards.filter(function (x) { return x.id !== id; });
+    recEdit.cancel();
+    editId = null; $('sheet').hidden = true; document.removeEventListener('keydown', onKey);
+    cleanup(); save(); renderAll();
+    showToast('Card deleted', true);
+  });
+
+  /* ---------- voice recorder ---------- */
+  var MAX_REC = 10000;
+  function recMime() {
+    var c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    for (var i = 0; i < c.length; i++) if (MediaRecorder.isTypeSupported(c[i])) return c[i];
+    return '';
+  }
+  function makeRecorder(root, onChange) {
+    var q = function (n) { return root.querySelector('[data-r="' + n + '"]'); };
+    var recB = q('rec'), playB = q('play'), delB = q('del'), stat = q('stat');
+    var data = null, mr = null, stream = null, chunks = [], timer = null, tick = null, pv = null, discard = false, t0 = 0;
+    function say(t) { stat.textContent = t; }
+    function ui() {
+      playB.hidden = !data || !!mr; delB.hidden = !data || !!mr;
+      recB.textContent = mr ? 'Stop' : (data ? 'Record again' : 'Record');
+      recB.classList.toggle('live', !!mr);
+      if (onChange) onChange();
+    }
+    function release() {
+      if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+      clearTimeout(timer); clearInterval(tick);
+    }
+    function stopPv() { if (pv) { try { pv.pause(); } catch (e) {} pv = null; } }
+    function start() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+        say('This browser cannot record here. Open the installed app or a normal browser tab.'); return;
+      }
+      stopPv(); stopAudio(); if (synth) synth.cancel();
+      say('Asking for the microphone...');
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+        var type = recMime(), r;
+        try { r = type ? new MediaRecorder(s, { mimeType: type }) : new MediaRecorder(s); }
+        catch (e) { s.getTracks().forEach(function (t) { t.stop(); }); say('Recording is not supported on this device.'); return; }
+        stream = s; chunks = []; discard = false; mr = r;
+        r.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        r.onstop = function () {
+          var keep = !discard, mime = r.mimeType || type || 'audio/webm';
+          mr = null; release();
+          if (!keep) { ui(); return; }
+          var blob = new Blob(chunks, { type: mime });
+          if (blob.size < 800) { say('Nothing was recorded. Try again and speak closer to the microphone.'); ui(); return; }
+          var fr = new FileReader();
+          fr.onload = function () { data = String(fr.result); say('Saved. Tap Play to hear it.'); ui(); };
+          fr.onerror = function () { say('The recording could not be saved.'); ui(); };
+          fr.readAsDataURL(blob);
+        };
+        r.start(); t0 = Date.now(); ui();
+        var upd = function () {
+          var left = Math.max(0, Math.ceil((MAX_REC - (Date.now() - t0)) / 1000));
+          say('Recording. ' + left + ' seconds left. Tap Stop when you are done.');
+        };
+        upd(); tick = setInterval(upd, 250);
+        timer = setTimeout(function () { if (mr && mr.state === 'recording') mr.stop(); }, MAX_REC);
+      }).catch(function (e) {
+        var n = e && e.name;
+        say(n === 'NotAllowedError' || n === 'SecurityError'
+          ? 'The microphone is blocked. Allow the microphone for this site in your browser settings, then try again. Recording does not work inside previews.'
+          : (n === 'NotFoundError' ? 'No microphone was found on this device.' : 'The microphone could not be started.'));
+      });
+    }
+    recB.addEventListener('click', function () { if (mr) { if (mr.state === 'recording') mr.stop(); } else start(); });
+    playB.addEventListener('click', function () {
+      if (!data) return;
+      stopPv(); stopAudio(); if (synth) synth.cancel();
+      pv = new Audio(data);
+      var pr = pv.play();
+      if (pr && pr.catch) pr.catch(function () { say('The recording could not be played.'); });
+    });
+    delB.addEventListener('click', function () { stopPv(); data = null; say(''); ui(); });
+    ui();
+    return {
+      get: function () { return data; },
+      set: function (d) { stopPv(); data = d || null; say(''); ui(); },
+      busy: function () { return !!mr; },
+      cancel: function () {
+        stopPv();
+        if (mr) {
+          discard = true;
+          if (mr.state === 'recording') { try { mr.stop(); } catch (e) {} } else { mr = null; release(); }
+        }
+        ui();
+      }
+    };
+  }
+  var recAdd = makeRecorder($('recAdd'), updateLive), recEdit = makeRecorder($('recEdit'));
+
+  /* ---------- add card ---------- */
+  var pendingImg = null, pendingSrc = null, lastAddedCat = null;
+  function updateLive() {
+    var w = $('word').value.trim(), lw = $('liveWord');
+    lw.textContent = w || 'Your word';
+    lw.classList.toggle('ph', !w);
+    var pic = $('livePic'); pic.textContent = '';
+    if (pendingImg) { var im = document.createElement('img'); im.src = pendingImg; im.alt = ''; pic.appendChild(im); }
+    else pic.innerHTML = SPEAKER;
+    var cat = catById($('addCat').value), sp = $('addSpeed'), parts = [];
+    parts.push(cat ? cat.name : 'No category');
+    if (typeof recAdd !== 'undefined' && recAdd && recAdd.get()) parts.push('Your voice');
+    parts.push(sp.value ? sp.value + 'x' : 'Auto speed');
+    $('liveMeta').textContent = parts.join(' \u00b7 ');
+  }
+  $('word').addEventListener('input', updateLive);
+  $('addCat').addEventListener('change', updateLive);
+  $('addSpeed').addEventListener('change', updateLive);
+  var msg = $('formMsg');
+  function processImage(file, max) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onerror = function () { reject(new Error('read')); };
+      fr.onload = function () {
+        max = max || 480;
+        var im = new Image();
+        im.onerror = function () { reject(new Error('decode')); };
+        im.onload = function () {
+          var sc = Math.min(1, max / Math.max(im.width, im.height));
+          var w = Math.max(1, Math.round(im.width * sc)), h = Math.max(1, Math.round(im.height * sc));
+          var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          var cx = cv.getContext('2d'); cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h); cx.drawImage(im, 0, 0, w, h);
+          resolve(cv.toDataURL('image/jpeg', 0.82));
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  function setPreview(data) {
+    pendingImg = data;
+    $('preview').hidden = !data;
+    if (data) $('previewImg').src = data;
+    updateLive();
+  }
+  $('pic').addEventListener('change', function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    msg.textContent = '';
+    pendingSrc = null;
+    if (!f) { setPreview(null); return; }
+    Promise.all([processImage(f), processImage(f, 1600)]).then(function (r) { pendingSrc = r[1]; setPreview(r[0]); }).catch(function () {
+      setPreview(null); $('pic').value = '';
+      msg.textContent = 'That picture could not be opened. Try a JPG or PNG file.';
+    });
+  });
+  $('editPic').addEventListener('click', function () { openEditor(pendingSrc || pendingImg, setPreview); });
+  $('clearPic').addEventListener('click', function () { setPreview(null); pendingSrc = null; $('pic').value = ''; });
+  $('addForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var word = $('word').value.trim();
+    if (!word) { msg.textContent = 'Type the word or phrase to read aloud.'; $('word').focus(); return; }
+    if (recAdd.busy()) { msg.textContent = 'Tap Stop to finish the recording first.'; return; }
+    msg.textContent = '';
+    addCatVal = $('addCat').value;
+    var added = { id: uid('c'), word: word, img: pendingImg || null, audio: recAdd.get() || null, speed: $('addSpeed').value ? +$('addSpeed').value : null, cat: addCatVal || null };
+    state.cards.unshift(added);
+    lastAddedCat = added.cat;
+    $('word').value = ''; setPreview(null); pendingSrc = null; $('pic').value = ''; recAdd.set(null); $('addSpeed').value = '';
+    $('formOkText').textContent = 'Added “' + word + '”.';
+    $('formOk').hidden = false;
+    save(); renderAll();
+    $('word').focus();
+  });
+
+  /* ---------- language and speed ---------- */
+  LANGS.forEach(function (l) {
+    var o = document.createElement('option');
+    o.value = l[0]; o.textContent = l[2] + ' · ' + l[1];
+    $('lang').appendChild(o);
+  });
+  $('lang').addEventListener('change', function () {
+    state.lang = $('lang').value; save(); renderVoiceSelect(); updateHint(); updateNote(); paintChip();
+    if (synth) synth.cancel();
+  });
+  $('voiceSel').addEventListener('change', function () {
+    if (!state.voices) state.voices = {};
+    if ($('voiceSel').value) state.voices[state.lang] = $('voiceSel').value; else delete state.voices[state.lang];
+    save(); updateNote(); playSample();
+  });
+  function playSample() { speak({ word: SAMPLES[state.lang.split('-')[0]] || 'Hello' }, null); }
+  $('sampleBtn').addEventListener('click', playSample);
+  $('langChip').addEventListener('click', function () { showTab('settings', true); });
+  $('autoRate').addEventListener('change', function () {
+    state.auto = $('autoRate').checked; paintRate(); save(); updateNote();
+  });
+  $('rate').addEventListener('input', function () {
+    state.rate = +$('rate').value; paintRate(); save(); updateNote();
+  });
+
+  var APP_BUILD = '2026-12-25 12:45';
+
+  /* ---------- install support (only in the hosted app build) ---------- */
+  if (window.__PWA) {
+    var deferred = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault(); deferred = e;
+      $('installMsg').textContent = 'Install this app for full-screen use and offline access.';
+      $('installBtn').hidden = false; $('install').hidden = false;
+    });
+    $('installBtn').addEventListener('click', function () {
+      if (!deferred) return;
+      deferred.prompt();
+      deferred.userChoice.then(function () { deferred = null; $('install').hidden = true; });
+    });
+    window.addEventListener('appinstalled', function () { $('install').hidden = true; });
+    $('installClose').addEventListener('click', function () { $('install').hidden = true; });
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+    if (ios && !standalone) {
+      $('installMsg').textContent = 'To install: tap the Share button in Safari, then choose Add to Home Screen.';
+      $('install').hidden = false;
+    }
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+
+    /* ---------- app updates: compare with the files on the hosting page ---------- */
+    $('updGroup').hidden = false;
+    $('updVer').textContent = 'Installed version: ' + APP_BUILD;
+    var updBusy = false;
+    function setUpd(t, warn) { var m = $('updMsg'); m.textContent = t; m.className = warn ? 'note warn' : 'note'; }
+    function markUpd(on) { $('tabSettings').classList.toggle('hasupd', !!on); $('updDo').hidden = !on; }
+    function remoteBuild() {
+      return fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('http');
+        return r.text();
+      }).then(function (t) {
+        var m = /APP_BUILD = '(\d{4}-[^']+)'/.exec(t);
+        return m ? m[1] : null;
+      });
+    }
+    function checkUpdate(manual) {
+      if (updBusy) return;
+      if (!navigator.onLine) { if (manual) setUpd('You are offline. Connect to the internet and try again.', true); return; }
+      updBusy = true;
+      if (manual) setUpd('Checking…');
+      remoteBuild().then(function (b) {
+        updBusy = false;
+        if (!b) { if (manual) setUpd('Could not read the online version. Try again in a minute.', true); return; }
+        if (b === APP_BUILD) { markUpd(false); if (manual) setUpd('You have the latest version.'); }
+        else { markUpd(true); setUpd('A new version is available (' + b + ').'); }
+      }).catch(function () {
+        updBusy = false;
+        if (manual) setUpd('Could not reach your GitHub page. Check the connection and try again.', true);
+      });
+    }
+    $('updCheck').addEventListener('click', function () { checkUpdate(true); });
+    $('updDo').addEventListener('click', function () {
+      setUpd('Updating…');
+      $('updDo').disabled = true;
+      save();
+      var done = function () { setTimeout(function () { location.reload(); }, 400); };
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistration().then(function (reg) { return reg ? reg.update() : null; }).then(done, done);
+      } else done();
+    });
+    setTimeout(function () { checkUpdate(false); }, 2500);
+  }
+
+  /* ---------- backup, restore, starting cards ---------- */
+  var BAD_FILE = 'That file is not a backup from this app. Choose the cards.json file you downloaded here.';
+  function cleanId(x, prefix) {
+    var t = typeof x === 'string' ? x.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) : '';
+    return t || uid(prefix);
+  }
+  function parseBackup(text) {
+    var d;
+    try { d = JSON.parse(text); } catch (e) { throw new Error(BAD_FILE); }
+    if (!d || d.app !== 'tap-and-speak' || !Array.isArray(d.cards)) throw new Error(BAD_FILE);
+    var cats = [], map = {}, used = {};
+    (Array.isArray(d.cats) ? d.cats : []).forEach(function (c) {
+      if (!c || typeof c.name !== 'string') return;
+      var name = c.name.trim().slice(0, 30);
+      if (!name) return;
+      var id = cleanId(c.id, 'k');
+      if (used[id]) id = uid('k');
+      used[id] = 1;
+      if (typeof c.id === 'string') map[c.id] = id;
+      var ci = (typeof c.ci === 'number' && c.ci >= 0 && c.ci < 8) ? Math.floor(c.ci) : 0;
+      cats.push({ id: id, name: name, ci: ci });
+    });
+    var cards = [], cused = {};
+    d.cards.forEach(function (c) {
+      if (!c || typeof c.word !== 'string') return;
+      var w = c.word.trim().slice(0, 80);
+      if (!w) return;
+      var id = cleanId(c.id, 'c');
+      if (cused[id]) id = uid('c');
+      cused[id] = 1;
+      var img = (typeof c.img === 'string' && c.img.indexOf('data:image/') === 0) ? c.img : null;
+      var audio = (typeof c.audio === 'string' && c.audio.indexOf('data:audio/') === 0 && c.audio.length < 3000000) ? c.audio : null;
+      var cat = (typeof c.cat === 'string' && map[c.cat]) ? map[c.cat] : null;
+      var speed = (typeof c.speed === 'number' && c.speed >= 0.1 && c.speed <= 2) ? Math.round(c.speed * 100) / 100 : null;
+      cards.push({ id: id, word: w, img: img, audio: audio, speed: speed, cat: cat });
+    });
+    return { cats: cats, cards: cards };
+  }
+  function fetchStarting() {
+    if (!window.fetch) return Promise.resolve(null);
+    return fetch('cards.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (t) { return t ? parseBackup(t) : null; })
+      .catch(function () { return null; });
+  }
+  function setBk(text, good) {
+    var m = $('bkMsg');
+    m.textContent = text;
+    m.className = good ? 'good' : 'msg';
+  }
+  function updateBackupSummary() {
+    var c = state.cards.length, k = state.cats.length;
+    $('bkSummary').textContent = 'This device has ' + c + (c === 1 ? ' card' : ' cards') + ' in ' + k + (k === 1 ? ' category.' : ' categories.');
+  }
+  function buildBackup() {
+    return {
+      app: 'tap-and-speak',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      cats: state.cats.map(function (c) { return { id: c.id, name: c.name, ci: c.ci }; }),
+      cards: state.cards.map(function (c) { return { id: c.id, word: c.word, cat: c.cat || null, img: c.img || null, audio: c.audio || null, speed: c.speed || null }; })
+    };
+  }
+  $('exportBtn').addEventListener('click', function () {
+    if (!state.cards.length && !state.cats.length) { setBk('There is nothing to save yet. Add a card first.', false); return; }
+    try {
+      var blob = new Blob([JSON.stringify(buildBackup())], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = 'cards.json';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      setBk('Saved ' + state.cards.length + (state.cards.length === 1 ? ' card' : ' cards') + ' to cards.json. Check your Downloads folder.', true);
+    } catch (e) {
+      setBk('The file could not be saved here. Try the installed app or a normal browser tab.', false);
+    }
+  });
+  function applyBackup(b, mode) {
+    snapshot();
+    var added = 0, newCats = 0;
+    if (mode === 'replace') {
+      state.cats = b.cats; state.cards = b.cards; added = b.cards.length; newCats = b.cats.length;
+      state.view = 'all'; addCatVal = '';
+    } else {
+      var map = {};
+      b.cats.forEach(function (c) {
+        var same = state.cats.filter(function (x) { return x.id === c.id; })[0] ||
+          state.cats.filter(function (x) { return x.name.toLowerCase() === c.name.toLowerCase(); })[0];
+        if (same) { map[c.id] = same.id; return; }
+        var nc = { id: c.id, name: c.name, ci: nextColor() };
+        state.cats.push(nc); map[c.id] = nc.id; newCats++;
+      });
+      var have = {};
+      state.cards.forEach(function (c) { have[c.id] = 1; });
+      b.cards.forEach(function (c) {
+        if (have[c.id]) return;
+        state.cards.push({ id: c.id, word: c.word, img: c.img, audio: c.audio || null, speed: c.speed || null, cat: c.cat ? (map[c.cat] || null) : null });
+        added++;
+      });
+    }
+    cleanup(); save(); renderAll(); updateBackupSummary();
+    return { added: added, newCats: newCats };
+  }
+  function doRestore(text, mode, fromApp) {
+    var b;
+    try { b = parseBackup(text); } catch (e) { setBk(e.message, false); return; }
+    var r = applyBackup(b, mode);
+    var msg = mode === 'replace'
+      ? 'Restored ' + r.added + (r.added === 1 ? ' card' : ' cards') + ' and ' + r.newCats + (r.newCats === 1 ? ' category.' : ' categories.')
+      : (r.added ? 'Added ' + r.added + (r.added === 1 ? ' new card' : ' new cards') + (r.newCats ? ' and ' + r.newCats + (r.newCats === 1 ? ' new category.' : ' new categories.') : '.')
+                 : (fromApp ? 'Everything in cards.json is already on this device.' : 'Nothing new to add. Those cards are already here.'));
+    setBk(msg, true);
+    if (r.added || mode === 'replace') showToast(mode === 'replace' ? 'Cards replaced' : 'Cards added', true);
+  }
+  $('importBtn').addEventListener('click', function () {
+    var f = $('importFile').files && $('importFile').files[0];
+    if (!f) { setBk('Choose a backup file first.', false); return; }
+    if (f.size > 30 * 1024 * 1024) { setBk('That file is too large to be a backup from this app.', false); return; }
+    var mode = document.querySelector('input[name="impMode"]:checked').value;
+    var fr = new FileReader();
+    fr.onerror = function () { setBk('That file could not be read.', false); };
+    fr.onload = function () { doRestore(String(fr.result), mode, false); $('importFile').value = ''; };
+    fr.readAsText(f);
+  });
+  $('loadRepoBtn').addEventListener('click', function () {
+    setBk('Looking for cards.json...', true);
+    fetchStarting().then(function (b) {
+      if (!b) { setBk('No cards.json was found with the app. Put one in your repository next to index.html and upload it.', false); return; }
+      doRestore(JSON.stringify(Object.assign({ app: 'tap-and-speak', version: 1 }, b)), 'add', true);
+    });
+  });
+
+  try { localStorage.removeItem('tap-and-speak-auth'); } catch (e) {}
+
+  /* ---------- start ---------- */
+  load().catch(function () {
+    var ex = exampleData(); state.cats = ex.cats; state.cards = ex.cards;
+  }).then(function () {
+    $('lang').value = state.lang;
+    renderVoiceSelect(); updateHint();
+    $('rate').value = state.rate;
+    $('autoRate').checked = !!state.auto; paintRate();
+    addCatVal = catById(state.view) ? state.view : '';
+    renderAll();
+    updateNote();
+    save();
+  });
+})();
+</script>
+
+</body>
+</html>
