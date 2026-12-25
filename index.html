@@ -625,7 +625,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
     <div class="zhead">
       <div id="ring" class="ring" aria-hidden="true">
         <svg viewBox="0 0 80 80"><circle class="track" cx="40" cy="40" r="36"></circle><circle id="ringProg" class="prog" cx="40" cy="40" r="36"></circle></svg>
-        <span id="ringSecs" class="secs">7</span>
+        <span id="ringSecs" class="secs">19</span>
       </div>
       <div class="zinfo">
         <span id="zstatus" class="zstatus" role="status" aria-live="polite"></span>
@@ -633,11 +633,11 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
       </div>
       <button type="button" class="quiet" id="zclose">Close</button>
     </div>
-    <div id="zstage" class="zstage" role="button" tabindex="0" aria-label="Hear it again">
+    <div id="zstage" class="zstage" role="button" tabindex="0" aria-label="Start again">
       <span class="zpic" id="zpic"></span>
       <span class="zword" id="zword"></span>
     </div>
-    <div class="zfoot"><span class="zhint">Tap the card to hear it again now</span></div>
+    <div class="zfoot"><span class="zhint">Tap the card to start again</span></div>
   </div>
 </div>
 
@@ -974,7 +974,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
   }
   var player = null;
   function stopAudio() { if (player) { try { player.pause(); } catch (e) {} } }
-  function playRecording(card, node) {
+  function playRecording(card, node, onEnd) {
     var id = ++speakId;
     if (synth) synth.cancel();
     var live = document.querySelectorAll('.speaking');
@@ -982,15 +982,16 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
     // one shared audio element, so phones that only allow sound after a tap keep allowing it for timed repeats
     if (!player) player = new Audio();
     try { player.pause(); } catch (e) {}
-    var done = function () { if (id === speakId && node) node.classList.remove('speaking'); };
+    var done = function () { if (id !== speakId) return; if (node) node.classList.remove('speaking'); if (onEnd) onEnd(); };
+    player.muted = false;
     player.onended = done; player.onerror = done;
     player.src = card.audio; player.volume = 1;
     if (node) node.classList.add('speaking');
     var pr = player.play();
     if (pr && pr.catch) pr.catch(done);
   }
-  function speak(card, node) {
-    if (card.audio) { playRecording(card, node); return; }
+  function speak(card, node, onEnd) {
+    if (card.audio) { playRecording(card, node, onEnd); return; }
     if (!synth) { updateNote(); return; }
     stopAudio();
     if (!voices.length) { try { voices = synth.getVoices(); } catch (e) {} }
@@ -1006,7 +1007,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
     u.rate = r;
     u.pitch = 1;
     u.volume = 1;
-    var done = function () { if (id === speakId && node) node.classList.remove('speaking'); };
+    var done = function () { if (id !== speakId) return; if (node) node.classList.remove('speaking'); if (onEnd) onEnd(); };
     u.onstart = function () { t0 = Date.now(); };
     u.onend = function () { if (t0) learnDur(card.word, r, (Date.now() - t0) / 1000, false); done(); };
     u.onerror = function (ev) {
@@ -1022,35 +1023,114 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
     setTimeout(function () { if (id === speakId) synth.speak(u); }, 60);
   }
 
-  /* ---------- zoom: a tapped card fills a 16:9 stage, is read 5 times, 15 seconds apart ---------- */
-  var SEG = 12000, READS = 5, TOTAL = SEG * READS;
-  var zCard = null, zStart = 0, zTick = null, zRead = 0, zLock = null, zEndTimer = null;
+  /* ---------- spelling: letter by letter, then the whole word ---------- */
+  function spellOf(word) {
+    // Chinese, Japanese and Korean are not spelled out this way.
+    if (/^(zh|ja|ko)/.test(state.lang)) return [];
+    var parts;
+    if (window.Intl && Intl.Segmenter) parts = Array.from(new Intl.Segmenter(state.lang, { granularity: 'grapheme' }).segment(word), function (x) { return x.segment; });
+    else parts = Array.from(word);
+    parts = parts.filter(function (ch) { try { return /[\p{L}\p{N}]/u.test(ch); } catch (e) { return /\S/.test(ch); } });
+    return parts.length > 1 ? parts : [];
+  }
+  function readCard(card, node, onEnd) {
+    var letters = synth ? spellOf(card.word) : [];
+    if (!letters.length) { speak(card, node, onEnd); return; }
+    stopAudio();
+    if (!voices.length) { try { voices = synth.getVoices(); } catch (e) {} }
+    var id = ++speakId, v = pickVoice(state.lang);
+    synth.cancel();
+    if (node) node.classList.add('speaking');
+    var step = function (i) {
+      if (id !== speakId) return;
+      if (i >= letters.length) {
+        setTimeout(function () { if (id === speakId) speak(card, node, onEnd); }, 400);
+        return;
+      }
+      var u = new SpeechSynthesisUtterance(letters[i].toLocaleUpperCase(state.lang));
+      u.lang = state.lang;
+      if (v) { u.voice = v; u.lang = v.lang; }
+      u.rate = 0.8;
+      var moved = false, guard;
+      var next = function () {
+        if (moved) return;
+        moved = true; clearTimeout(guard);
+        setTimeout(function () { step(i + 1); }, 250);
+      };
+      u.onend = next; u.onerror = next;
+      guard = setTimeout(next, 4000); // some phones never report that a letter ended
+      synth.speak(u);
+    };
+    setTimeout(function () { step(0); }, 60);
+  }
+  // Phones that only allow sound right after a tap: wake the audio player during the tap,
+  // because a recording now plays after the spelling.
+  function primeAudio(card) {
+    if (!card.audio || !spellOf(card.word).length) return;
+    if (!player) player = new Audio();
+    player.muted = true; player.src = card.audio;
+    var pr = player.play();
+    if (pr && pr.then) pr.then(function () { if (player.muted) player.pause(); }).catch(function () {});
+  }
+
+  /* ---------- zoom: a tapped card fills a 16:9 stage, is spelled and read 5 times ---------- */
+  // Each round lasts at least 19 seconds (12 + 7), and longer words get longer rounds
+  // so there are always at least 7 quiet seconds after the word.
+  var SEG_MIN = 19000, WAIT = 7000, READS = 5;
+  var zCard = null, zSegStart = 0, zSeg = SEG_MIN, zBusy = false, zRun = 0, zTick = null, zRead = 0, zLock = null;
   var CIRC = 2 * Math.PI * 36;
   function buildPips() {
     var box = $('pips'); box.textContent = '';
     for (var i = 0; i < READS; i++) box.appendChild(el('span', 'pip'));
   }
-  function paintZoom(elapsed) {
-    var phase = Math.min(READS - 1, Math.floor(elapsed / SEG));
-    var inSeg = elapsed - phase * SEG;
-    var left = Math.max(0, Math.ceil((SEG - inSeg) / 1000));
-    var final = phase >= READS - 1;
+  function estRead(word) {
+    var n = spellOf(word).length;
+    return (n ? n * 0.9 + 0.4 : 0) + estDur(word) / PREF_RATE;
+  }
+  function paintZoom() {
+    var phase = zRead - 1;
+    var inSeg = Math.min(zSeg, Date.now() - zSegStart);
+    var left = Math.max(0, Math.ceil((zSeg - inSeg) / 1000));
+    var final = zRead >= READS;
     $('ringProg').style.strokeDasharray = String(CIRC);
-    $('ringProg').style.strokeDashoffset = String(CIRC * (inSeg / SEG));
+    $('ringProg').style.strokeDashoffset = String(CIRC * (inSeg / zSeg));
     $('ringSecs').textContent = String(left);
     $('ring').classList.toggle('final', final);
-    $('zstatus').textContent = 'Read ' + (phase + 1) + ' of ' + READS + '. ' + (final ? 'Closing in ' : 'Next read in ') + left + ' seconds';
+    $('zstatus').textContent = 'Read ' + zRead + ' of ' + READS + '. ' + (final ? 'Closing in ' : 'Next read in ') + left + ' seconds';
     var pips = $('pips').children;
     for (var i = 0; i < pips.length; i++) {
       pips[i].className = 'pip' + (i < phase ? ' done' : (i === phase ? ' now' : ''));
     }
   }
+  function startRead() {
+    var run = ++zRun;
+    zRead++;
+    zSegStart = Date.now();
+    zSeg = Math.max(SEG_MIN, Math.ceil(estRead(zCard.word)) * 1000 + WAIT);
+    zBusy = true;
+    readCard(zCard, $('zstage'), function () {
+      if (run !== zRun) return;
+      zBusy = false;
+      zSeg = Math.max(zSeg, Date.now() - zSegStart + WAIT);
+    });
+    paintZoom();
+  }
+  // Start again from read 1 with a full countdown.
+  function restartCycle() {
+    zRead = 0;
+    primeAudio(zCard);
+    startRead();
+  }
   function zoomStep() {
-    var elapsed = Date.now() - zStart;
-    if (elapsed >= TOTAL) { closeZoom(true); return; }
-    var phase = Math.min(READS - 1, Math.floor(elapsed / SEG));
-    if (elapsed < SEG * READS && phase >= zRead) { zRead = phase + 1; speak(zCard, $('zstage')); }
-    paintZoom(elapsed);
+    if (!zCard) return;
+    var elapsed = Date.now() - zSegStart;
+    // wait for a slow voice to finish, but never get stuck
+    if (elapsed >= zSeg && (!zBusy || elapsed >= zSeg + 30000)) {
+      if (zRead >= READS) { closeZoom(true); return; }
+      startRead();
+      return;
+    }
+    paintZoom();
   }
   function onZoomKey(ev) { if (ev.key === 'Escape') closeZoom(true); }
   function wake() {
@@ -1061,7 +1141,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
     } catch (e) {}
   }
   function openZoom(card) {
-    zCard = card; zRead = 0;
+    zCard = card;
     var stage = $('zstage'), pic = $('zpic');
     $('zword').textContent = card.word;
     pic.textContent = '';
@@ -1071,18 +1151,16 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
     } else { stage.classList.add('noimg'); }
     buildPips();
     $('zoom').hidden = false;
-    zStart = Date.now();
     clearInterval(zTick);
-    zoomStep();
+    restartCycle();
     zTick = setInterval(zoomStep, 100);
-    clearTimeout(zEndTimer); zEndTimer = setTimeout(zoomStep, TOTAL + 50);
     wake();
     document.addEventListener('keydown', onZoomKey);
     $('zclose').focus();
   }
   function closeZoom(stopSpeech) {
-    clearInterval(zTick); zTick = null; clearTimeout(zEndTimer);
-    if (stopSpeech) { if (synth) synth.cancel(); stopAudio(); }
+    clearInterval(zTick); zTick = null; zRun++;
+    if (stopSpeech) { speakId++; if (synth) synth.cancel(); stopAudio(); }
     if (zLock) { try { zLock.release(); } catch (e) {} zLock = null; }
     $('zoom').hidden = true;
     $('zstage').classList.remove('speaking');
@@ -1097,9 +1175,9 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
   window.addEventListener('focus', function () { if (zCard) zoomStep(); });
   window.addEventListener('pageshow', function () { if (zCard) zoomStep(); });
   $('zclose').addEventListener('click', function () { closeZoom(true); });
-  $('zstage').addEventListener('click', function () { if (zCard) speak(zCard, $('zstage')); });
+  $('zstage').addEventListener('click', function () { if (zCard) restartCycle(); });
   $('zstage').addEventListener('keydown', function (ev) {
-    if ((ev.key === 'Enter' || ev.key === ' ') && zCard) { ev.preventDefault(); speak(zCard, $('zstage')); }
+    if ((ev.key === 'Enter' || ev.key === ' ') && zCard) { ev.preventDefault(); restartCycle(); }
   });
 
   /* ---------- tabs ---------- */
@@ -1746,7 +1824,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
     state.rate = +$('rate').value; paintRate(); save(); updateNote();
   });
 
-  var APP_BUILD = '2026-12-25 12:45';
+  var APP_BUILD = '2026-12-25 13:00';
 
   /* ---------- install support (only in the hosted app build) ---------- */
   if (window.__PWA) {
