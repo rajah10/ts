@@ -1,6 +1,6 @@
 // Service worker for Tap and Speak. Lets the app open and work with no connection.
 // To ship an update, upload the new files; pages are fetched fresh when online.
-const CACHE = 'tap-and-speak-202612251300';
+const CACHE = 'tap-and-speak-202612251910';
 const ASSETS = [
   './',
   'index.html',

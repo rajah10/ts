@@ -625,7 +625,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
     <div class="zhead">
       <div id="ring" class="ring" aria-hidden="true">
         <svg viewBox="0 0 80 80"><circle class="track" cx="40" cy="40" r="36"></circle><circle id="ringProg" class="prog" cx="40" cy="40" r="36"></circle></svg>
-        <span id="ringSecs" class="secs">19</span>
+        <span id="ringSecs" class="secs">7</span>
       </div>
       <div class="zinfo">
         <span id="zstatus" class="zstatus" role="status" aria-live="polite"></span>
@@ -992,7 +992,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
   }
   function speak(card, node, onEnd) {
     if (card.audio) { playRecording(card, node, onEnd); return; }
-    if (!synth) { updateNote(); return; }
+    if (!synth) { updateNote(); if (onEnd) onEnd(); return; }
     stopAudio();
     if (!voices.length) { try { voices = synth.getVoices(); } catch (e) {} }
     var id = ++speakId;
@@ -1047,7 +1047,10 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
         setTimeout(function () { if (id === speakId) speak(card, node, onEnd); }, 400);
         return;
       }
-      var u = new SpeechSynthesisUtterance(letters[i].toLocaleUpperCase(state.lang));
+      var ch = letters[i].toLocaleLowerCase(state.lang);
+      // on its own, English "a" is often read as "uh"
+      if (ch === 'a' && /^en/.test(state.lang)) ch = 'ay';
+      var u = new SpeechSynthesisUtterance(ch);
       u.lang = state.lang;
       if (v) { u.voice = v; u.lang = v.lang; }
       u.rate = 0.8;
@@ -1074,10 +1077,9 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
   }
 
   /* ---------- zoom: a tapped card fills a 16:9 stage, is spelled and read 5 times ---------- */
-  // Each round lasts at least 19 seconds (12 + 7), and longer words get longer rounds
-  // so there are always at least 7 quiet seconds after the word.
-  var SEG_MIN = 19000, WAIT = 7000, READS = 5;
-  var zCard = null, zSegStart = 0, zSeg = SEG_MIN, zBusy = false, zRun = 0, zTick = null, zRead = 0, zLock = null;
+  // Each round is the spelling and the word, then a 7 second wait.
+  var WAIT = 7000, READS = 5;
+  var zCard = null, zSegStart = 0, zLimit = 0, zBusy = false, zRun = 0, zTick = null, zRead = 0, zLock = null;
   var CIRC = 2 * Math.PI * 36;
   function buildPips() {
     var box = $('pips'); box.textContent = '';
@@ -1089,31 +1091,30 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
   }
   function paintZoom() {
     var phase = zRead - 1;
-    var inSeg = Math.min(zSeg, Date.now() - zSegStart);
-    var left = Math.max(0, Math.ceil((zSeg - inSeg) / 1000));
+    var waited = zBusy ? 0 : Math.min(WAIT, Date.now() - zSegStart);
+    var left = Math.ceil((WAIT - waited) / 1000);
     var final = zRead >= READS;
     $('ringProg').style.strokeDasharray = String(CIRC);
-    $('ringProg').style.strokeDashoffset = String(CIRC * (inSeg / zSeg));
+    $('ringProg').style.strokeDashoffset = String(CIRC * (waited / WAIT));
     $('ringSecs').textContent = String(left);
     $('ring').classList.toggle('final', final);
-    $('zstatus').textContent = 'Read ' + zRead + ' of ' + READS + '. ' + (final ? 'Closing in ' : 'Next read in ') + left + ' seconds';
+    var text = 'Read ' + zRead + ' of ' + READS + '. ' + (zBusy ? 'Listen' : (final ? 'Closing in ' : 'Next read in ') + left + ' seconds');
+    if ($('zstatus').textContent !== text) $('zstatus').textContent = text;
     var pips = $('pips').children;
     for (var i = 0; i < pips.length; i++) {
       pips[i].className = 'pip' + (i < phase ? ' done' : (i === phase ? ' now' : ''));
     }
   }
+  // The 7 second wait starts when the voice has finished.
+  function startWait() { zBusy = false; zSegStart = Date.now(); }
   function startRead() {
     var run = ++zRun;
     zRead++;
-    zSegStart = Date.now();
-    zSeg = Math.max(SEG_MIN, Math.ceil(estRead(zCard.word)) * 1000 + WAIT);
     zBusy = true;
-    readCard(zCard, $('zstage'), function () {
-      if (run !== zRun) return;
-      zBusy = false;
-      zSeg = Math.max(zSeg, Date.now() - zSegStart + WAIT);
-    });
+    // in case a phone never reports that the voice finished
+    zLimit = Date.now() + estRead(zCard.word) * 2000 + 10000;
     paintZoom();
+    readCard(zCard, $('zstage'), function () { if (run === zRun && zBusy) startWait(); });
   }
   // Start again from read 1 with a full countdown.
   function restartCycle() {
@@ -1123,9 +1124,8 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
   }
   function zoomStep() {
     if (!zCard) return;
-    var elapsed = Date.now() - zSegStart;
-    // wait for a slow voice to finish, but never get stuck
-    if (elapsed >= zSeg && (!zBusy || elapsed >= zSeg + 30000)) {
+    if (zBusy && Date.now() >= zLimit) startWait();
+    if (!zBusy && Date.now() - zSegStart >= WAIT) {
       if (zRead >= READS) { closeZoom(true); return; }
       startRead();
       return;
@@ -1824,7 +1824,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--accent); }
     state.rate = +$('rate').value; paintRate(); save(); updateNote();
   });
 
-  var APP_BUILD = '2026-12-25 13:00';
+  var APP_BUILD = '2026-12-25 19:10';
 
   /* ---------- install support (only in the hosted app build) ---------- */
   if (window.__PWA) {
